@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs'
 /**
  * File processor — recursive Markdown-to-HTML conversion and data extraction.
  *
@@ -5,10 +6,11 @@
  */
 
 /* eslint-disable e18e/prefer-static-regex */
-import type { Dirent } from 'node:fs'
 import type { ContentNavItem, FileMetaData, ProcessingContext } from './types.js'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { metadata, renderQuery } from './catalog.js'
 import { FRONT_MATTER_REGEX, OBSIDIAN_LINK_REGEX } from './constants.js'
 import { ContentNavItemType } from './types.js'
 import { ensureDirectoryExists, extractSysnameFromFrontMatter, extractTags, isImageExtension, safeCopyFile, stripMarkdown } from './utils.js'
@@ -141,15 +143,11 @@ export async function processDirectoryRecursive(
 
           const extractedTags = extractTags(yamlContent, bodyForTags)
 
-          // 2. Оставляем Frontmatter для плагинов
-          // if (frontMatterMatch) {
-          //   content = content.substring(frontMatterMatch[0].length).trimStart()
-          // }
-
+          const fields = metadata(context.catalog?.notes.get(currentWebUrl))
           const uniqueOutboundLinks = new Set<string>()
           const unresolvedLinks = new Set<string>()
 
-          content = content.replace(OBSIDIAN_LINK_REGEX, (match, linkedFile, alias) => {
+          const rewriteLinks = (source: string) => source.replace(OBSIDIAN_LINK_REGEX, (match, linkedFile, alias) => {
             linksFound++
             let linkBaseName = linkedFile.trim()
             try {
@@ -159,6 +157,9 @@ export async function processDirectoryRecursive(
               // Ignore URI malformed errors
             }
             const linkText = alias ? alias.trim() : linkBaseName
+            const attachment = context.catalog?.attachments.get(linkBaseName)
+            if (attachment)
+              return `[${linkText}](attachment/${encodeURIComponent(attachment)})`
             const targetUrl = resolveWikiLinkTarget(linkBaseName, fileMap)
 
             if (targetUrl) {
@@ -186,6 +187,26 @@ export async function processDirectoryRecursive(
             return match
           })
 
+          // Keep the original YAML and examples intact. Expand only top-level Dataview fences.
+          const body = bodyForTags.replace(/^(`{3,}|~{3,})([^`~\n]*)\n([\s\S]*?)^\1[ \t]*\r?$|`+[^`\n]+`+|!\[\[[^\]\n]+\]\]|\[\[[^\]\n]+\]\]/gm, (token, fence, lang, query) => {
+            if (fence) {
+              if (lang.trim() === 'dataview' && context.catalog) {
+                const output = renderQuery(query, context.catalog)
+                if (output !== undefined)
+                  return rewriteLinks(output)
+                console.warn('Unsupported Dataview query:', currentWebUrl)
+              }
+              return token
+            }
+            if (token.startsWith('![[')) {
+              const name = token.slice(3, -2)
+              if (isImageExtension(path.extname(name)) && !name.startsWith('_/'))
+                return `![[_/${path.posix.basename(name)}]]`
+              return token
+            }
+            return token.startsWith('[[') ? rewriteLinks(token) : token
+          })
+          content = (frontMatterMatch?.[0] ?? '') + body
           if (unresolvedLinks.size > 0) {
             const sourceRelativePath = path.join(relativePath, entryName).replace(/\\/g, '/')
             const unresolvedTargets = Array.from(unresolvedLinks, link => `[[${link}]]`).join(', ')
@@ -193,17 +214,21 @@ export async function processDirectoryRecursive(
           }
 
           // --- Генерация Метаданных ---
-          const cleanText = stripMarkdown(content)
+          const cleanText = stripMarkdown(bodyForTags)
           const words = cleanText.split(/\s+/).filter(w => w.length > 0).length
 
           metaData = {
+            ...fields,
             words,
             readingTime: Math.ceil(words / 200) || 1,
             lastModified: fileStats.mtime.toISOString(),
+            // A generated table can change when a different note is edited.
+            revision: createHash('sha256').update(content).digest('hex'),
           }
 
           // --- Поиск (Добавляем теги) ---
           context.searchIndex.push({
+            ...fields,
             id: currentWebUrl,
             title,
             url: currentWebUrl,
@@ -230,6 +255,8 @@ export async function processDirectoryRecursive(
 
       else if (type === ContentNavItemType.File) {
         await safeCopyFile(sourceFullPath, destFullPath)
+        if (extension.toLowerCase() === '.pdf')
+          continue
       }
 
       const navItem: ContentNavItem = { sysname, title, type }

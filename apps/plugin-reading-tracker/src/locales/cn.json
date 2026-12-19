@@ -9,6 +9,7 @@
     "title": "阅读动态"
   },
   "report": {
+    "study": "练习与自测",
     "title": "活动报告",
     "scopeFilter": "按文件夹过滤 (例如 Chinese/)",
     "tabs": {

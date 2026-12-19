@@ -1,15 +1,18 @@
 <!-- eslint-disable e18e/prefer-static-regex -->
 <script setup lang="ts">
-import type MarkdownIt from 'markdown-it'
 import renderMathInElement from 'katex/contrib/auto-render'
 import mermaid from 'mermaid'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { KitBtn } from '~/components/01.kit'
 import { PageLoader } from '~/components/02.shared/page-loader'
 import { ThemesVariant, useChangeTheme } from '~/shared/composables/use-change-theme'
 import { useVaultStore } from '~/shared/store/vault.store'
 import { usePluginStore } from '../../plugins'
+import { useArticleTools } from '../composables/use-article-tools'
 import { useTextDetection } from '../composables/use-text-detection'
 import { createMarkdownRenderer } from '../lib'
+import ExampleEditor from './example-editor.vue'
 import InteractiveTooltip from './interactive-tooltip.vue'
 
 interface Props {
@@ -29,9 +32,35 @@ const { getWordFromEvent } = useTextDetection()
 const router = useRouter()
 
 const renderedContent = ref<string>('')
-const mdInstance = ref<MarkdownIt | null>(null)
+const { t } = useI18n()
+const { decorate, editor, enlarged, enlarge, canvas, zoom, percent, saveDiagram } = useArticleTools()
+function setCanvas(el: unknown) {
+  canvas.value = el instanceof HTMLElement ? el : undefined
+}
+
+const dialog = ref<HTMLDialogElement>()
+let pinchDistance = 0
+let pinchZoom = 100
+function pinch(event: TouchEvent) {
+  if (event.touches.length !== 2)
+    return
+  const [a, b] = event.touches
+  const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+  if (event.type === 'touchstart') {
+    pinchZoom = zoom.value
+    pinchDistance = distance
+  }
+  else if (pinchDistance) {
+    event.preventDefault()
+    zoom.value = Math.max(25, Math.min(500, Math.round(pinchZoom * distance / pinchDistance)))
+  }
+}
+watch(enlarged, async (el) => {
+  await nextTick()
+  if (el)
+    dialog.value?.showModal()
+})
 const isLoading = ref<boolean>(true)
-const currentImages = ref<string[]>([])
 const tooltipRef = ref<InstanceType<typeof InteractiveTooltip> | null>(null)
 const markdownBodyRef = ref<HTMLElement | null>(null)
 
@@ -48,35 +77,9 @@ function applyMermaidTheme() {
   })
 }
 
-async function initRenderer() {
+async function postProcessMarkdown(body: HTMLElement) {
   try {
-    mdInstance.value = await createMarkdownRenderer({
-      imageBasePath: props.imageBasePath,
-      shikiTheme: shikiTheme.value,
-      onHighlightNeeded: () => {
-        if (mdInstance.value && props.content) {
-          const cleanContent = props.content.replace(/^---[\s\S]*?---\n*/, '')
-          let html = mdInstance.value.render(cleanContent)
-          html = html.replace(/<img([^>]*)src="([^"]*)"/g, '<img$1data-src="$2"')
-          renderedContent.value = html
-        }
-      },
-    })
-  }
-  catch (error) {
-    console.error('Failed to create markdown renderer:', error)
-  }
-  finally {
-    isLoading.value = false
-  }
-}
-
-async function postProcessMarkdown() {
-  if (!markdownBodyRef.value)
-    return
-
-  try {
-    renderMathInElement(markdownBodyRef.value, {
+    renderMathInElement(body, {
       delimiters: [
         { left: '$$', right: '$$', display: true },
         { left: '$', right: '$', display: false },
@@ -91,7 +94,7 @@ async function postProcessMarkdown() {
   }
 
   try {
-    const mermaidNodes = markdownBodyRef.value.querySelectorAll('.mermaid')
+    const mermaidNodes = body.querySelectorAll('.mermaid')
     if (mermaidNodes.length > 0) {
       applyMermaidTheme()
       await mermaid.run({
@@ -104,7 +107,7 @@ async function postProcessMarkdown() {
     console.warn('Mermaid rendering failed', e)
   }
 
-  const d2Images = markdownBodyRef.value.querySelectorAll('img.d2-diagram') as NodeListOf<HTMLImageElement>
+  const d2Images = body.querySelectorAll('img.d2-diagram') as NodeListOf<HTMLImageElement>
   d2Images.forEach((img) => {
     img.onerror = () => {
       const raw = img.getAttribute('data-raw')
@@ -125,7 +128,15 @@ async function postProcessMarkdown() {
 
   // Резолв картинок из Vault
   if (props.vault) {
-    const images = markdownBodyRef.value.querySelectorAll('img[data-src]') as NodeListOf<HTMLImageElement>
+    for (const link of body.querySelectorAll<HTMLAnchorElement>('a[href^="attachment/"]')) {
+      const file = decodeURIComponent(link.getAttribute('href')!.slice(11))
+      if (file.endsWith('.pdf') && !file.split('/').includes('..')) {
+        link.href = await vaultStore.resolveMediaUrl(props.vault, `content/${props.vault}/${file}`)
+        link.target = '_blank'
+        link.rel = 'noopener'
+      }
+    }
+    const images = body.querySelectorAll('img[data-src]') as NodeListOf<HTMLImageElement>
     for (const img of images) {
       const originalSrc = img.getAttribute('data-src')
 
@@ -144,54 +155,44 @@ async function postProcessMarkdown() {
   }
 }
 
-watch(
-  [() => props.content, mdInstance],
-  async ([newContent, md]) => {
-    if (md && newContent) {
-      const cleanContent = newContent.replace(/^---[\s\S]*?---\n*/, '')
-      let html = md.render(cleanContent)
-      html = html.replace(/<img([^>]*)src="([^"]*)"/g, '<img$1data-src="$2"')
-      renderedContent.value = html
-
-      await nextTick()
-      if (markdownBodyRef.value) {
-        await postProcessMarkdown()
-        setTimeout(emit, 500, 'ready')
-      }
-    }
-    else {
-      renderedContent.value = ''
-    }
-  },
-)
-
-watch(
-  () => markdownBodyRef.value,
-  async (el) => {
-    if (el && renderedContent.value) {
-      await postProcessMarkdown()
-      setTimeout(emit, 500, 'ready')
-    }
-  },
-)
-
-watch(shikiTheme, async () => {
-  await initRenderer()
-})
-
-watch(theme, () => {
-  applyMermaidTheme()
-  if (mdInstance.value && props.content) {
-    const cleanContent = props.content.replace(/^---[\s\S]*?---\n*/, '')
-    const html = mdInstance.value.render(cleanContent)
-    renderedContent.value = html.replace(/<img([^>]*)src="([^"]*)"/g, '<img$1data-src="$2"')
+watch([() => props.content, shikiTheme], async ([content, color], _, onCleanup) => {
+  let cancelled = false
+  onCleanup(() => {
+    cancelled = true
+  })
+  const source = content.replace(/^---\r?\n[\s\S]*?\n---\s*/, '')
+  editor.value = undefined
+  enlarged.value = undefined
+  let html: string
+  try {
+    const md = await createMarkdownRenderer({ source, imageBasePath: props.imageBasePath, shikiTheme: color })
+    html = md.render(source).replace(/<img([^>]*)src="([^"]*)"/g, '<img$1data-src="$2"')
   }
-})
-
-function openImageViewer() {
-  // eslint-disable-next-line no-console
-  console.log('Open image viewer with:', currentImages.value)
-}
+  catch (error) {
+    console.warn('Markdown rendering failed', error)
+    const pre = document.createElement('pre')
+    pre.textContent = source
+    html = pre.outerHTML
+  }
+  if (cancelled)
+    return
+  renderedContent.value = html
+  isLoading.value = false
+  await nextTick()
+  const body = markdownBodyRef.value
+  if (!body || cancelled)
+    return
+  try {
+    await postProcessMarkdown(body)
+  }
+  catch (error) {
+    console.warn('Markdown post-processing failed', error)
+  }
+  if (!cancelled) {
+    decorate(body)
+    emit('ready')
+  }
+}, { immediate: true })
 
 function handleSelection(event: MouseEvent) {
   const selection = window.getSelection()
@@ -220,6 +221,13 @@ function handleSelection(event: MouseEvent) {
 
 function handleContentClick(event: MouseEvent) {
   const target = event.target as HTMLElement
+  if (target.closest('button, input, summary'))
+    return
+  const diagram = target.closest<HTMLElement>('.mermaid')
+  if (diagram) {
+    enlarge(diagram)
+    return
+  }
 
   const selection = window.getSelection()
   if (selection && selection.toString().trim().length > 0) {
@@ -258,40 +266,44 @@ function handleContentClick(event: MouseEvent) {
     return
   }
 
-  if (target.tagName === 'IMG') {
-    const img = target as HTMLImageElement
-    if (target.closest('.callout-content') || target.closest('.markdown-body')) {
-      event.stopPropagation()
-      const container = event.currentTarget as HTMLElement
-      const allImages = Array.from(container.querySelectorAll('img')) as HTMLImageElement[]
-      const imageUrls = allImages.map(el => el.src)
-      const clickedUrl = img.src
-      currentImages.value = [clickedUrl, ...imageUrls.filter(url => url !== clickedUrl)]
-      openImageViewer()
-    }
-  }
+  if (target instanceof HTMLImageElement)
+    enlarge(target)
 }
-
-onMounted(() => {
-  initRenderer()
-})
 </script>
 
 <template>
   <div class="markdown-wrapper">
     <InteractiveTooltip ref="tooltipRef" />
 
-    <Transition name="fade" mode="out-in">
-      <PageLoader v-if="isLoading" />
-      <div
-        v-else
-        ref="markdownBodyRef"
-        class="markdown-body"
-        @click="handleContentClick"
-        @mouseup="handleSelection"
-        v-html="renderedContent"
-      />
-    </Transition>
+    <PageLoader v-if="isLoading" />
+    <div
+      v-else
+      :key="shikiTheme + content"
+      ref="markdownBodyRef"
+      class="markdown-body"
+      @click="handleContentClick"
+      @mouseup="handleSelection"
+      v-html="renderedContent"
+    />
+    <ExampleEditor v-if="editor" v-bind="editor" @close="editor = undefined" />
+    <Teleport to="body">
+      <dialog v-if="enlarged" ref="dialog" class="reading-dialog" :aria-label="t('reader.expand')" @close="enlarged = undefined">
+        <div class="zoom-tools">
+          <KitBtn variant="text" icon="mdi:minus" :aria-label="t('reader.out')" :disabled="zoom <= 25" @click="zoom -= 25" />
+          <KitBtn variant="text" @click="zoom = 100">
+            {{ percent }}
+          </KitBtn>
+          <KitBtn variant="text" icon="mdi:plus" :aria-label="t('reader.in')" :disabled="zoom >= 500" @click="zoom += 25" />
+          <KitBtn v-if="enlarged.matches('.mermaid')" variant="text" @click="saveDiagram">
+            SVG
+          </KitBtn>
+          <KitBtn variant="text" icon="mdi:close" :aria-label="t('reader.close')" @click="dialog?.close()" />
+        </div>
+        <div class="zoom-area" @touchstart="pinch" @touchmove="pinch">
+          <div :ref="setCanvas" class="zoom-canvas" />
+        </div>
+      </dialog>
+    </Teleport>
   </div>
 </template>
 
@@ -310,10 +322,123 @@ onMounted(() => {
 .markdown-body {
   animation: markdown-appear 0.4s cubic-bezier(0.25, 1, 0.5, 1) forwards;
   line-height: 1.7;
+  font-family: 'Inter', system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  > :is(p, ul, ol, blockquote, details) {
+    max-width: 76ch;
+  }
+  :is(h2, h3) {
+    scroll-margin-top: 70px;
+  }
+  h1:first-child {
+    margin-top: 0.65rem;
+  }
+  pre,
+  pre code {
+    font:
+      0.91rem/1.65 'Maple Mono CN',
+      monospace;
+  }
+  details:not(.callout) {
+    padding: 10px 14px;
+    background: var(--bg-secondary-color);
+    border-radius: 8px;
+    margin: 8px 0;
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    &[open] summary {
+      margin-bottom: 10px;
+    }
+    &.learned summary::after {
+      content: ' ✓';
+      color: var(--fg-accent-color);
+    }
+    > button {
+      display: block;
+      margin-top: 8px;
+    }
+  }
+  .study-task {
+    list-style: none;
+    input {
+      accent-color: var(--fg-accent-color);
+      width: 17px;
+      height: 17px;
+      margin: 0 8px 0 -25px;
+      vertical-align: middle;
+    }
+    &:has(input:checked) {
+      color: var(--fg-muted-color);
+    }
+  }
+  .study-summary,
+  .example-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+    color: var(--fg-secondary-color);
+    padding: 7px 10px;
+    background: var(--bg-secondary-color);
+    progress {
+      flex: 1;
+      min-width: 60px;
+      accent-color: var(--fg-accent-color);
+    }
+    span {
+      margin-right: auto;
+    }
+  }
+  .study-summary {
+    border-radius: 10px;
+    margin-bottom: 16px;
+  }
+  .expand-block,
+  .example-tools button,
+  .study-summary button,
+  .self-test button {
+    background: transparent;
+    border: 0;
+    color: var(--fg-primary-color);
+    cursor: pointer;
+    font: inherit;
+    padding: 6px;
+    border-radius: 6px;
+    &:hover,
+    &[aria-pressed='true'] {
+      background: var(--bg-hover-color);
+      color: var(--fg-accent-color);
+    }
+  }
+  .expand-block {
+    display: block;
+    margin: 12px 0 0 auto;
+    font-size: 0.82rem;
+  }
+  .expand-block + :is(.table-container, .mermaid) {
+    margin-top: 4px;
+  }
+  .code-example {
+    margin: 18px 0;
+    border-radius: 10px;
+    border: 1px solid var(--border-secondary-color);
+    overflow: hidden;
+    pre {
+      margin: 0;
+      border-radius: 0;
+    }
+    &.wrapped pre,
+    &.wrapped code {
+      width: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
   color: var(--fg-primary-color);
   font-size: 1.05rem;
-  overflow-wrap: break-word;
-  word-wrap: break-word;
 
   h1,
   h2,
@@ -634,6 +759,7 @@ onMounted(() => {
   }
 
   .mermaid {
+    cursor: zoom-in;
     display: flex;
     justify-content: center;
     background: var(--bg-tertiary-color);
@@ -667,6 +793,50 @@ onMounted(() => {
     overflow-x: auto;
     overflow-y: hidden;
     max-width: 100%;
+  }
+}
+
+.reading-dialog {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: none;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: var(--bg-primary-color);
+  color: var(--fg-primary-color);
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .zoom-tools {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px;
+  }
+  .zoom-area {
+    touch-action: pan-x pan-y;
+    flex: 1;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .zoom-canvas {
+    width: v-bind(percent);
+    padding: 10px;
+    img {
+      display: block;
+      width: 100%;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      padding: 12px;
+      border: 1px solid var(--border-secondary-color);
+    }
   }
 }
 </style>

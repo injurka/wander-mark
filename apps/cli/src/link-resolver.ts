@@ -1,3 +1,5 @@
+import type { Dirent } from 'node:fs'
+import type { Catalog } from './catalog.js'
 /**
  * Link resolver — builds a file-name-to-URL map for Obsidian link resolution.
  *
@@ -5,10 +7,10 @@
  */
 
 /* eslint-disable e18e/prefer-static-regex */
-import type { Dirent } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { IMAGE_DEST_FOLDER } from './constants.js'
+import { readNote, registerAliases } from './catalog.js'
+
 import { extractSysnameFromFrontMatter } from './utils.js'
 
 /**
@@ -27,6 +29,7 @@ export async function buildFileMapRecursive(
   fileMap: Map<string, string>,
   ignoredFolderNames: string[],
   ambiguousBaseNames: Set<string> = new Set(),
+  catalog: Catalog = { notes: new Map(), attachments: new Map() },
 ): Promise<void> {
   try {
     const entries: Dirent[] = await fs.readdir(currentSourcePath, { withFileTypes: true }) as any
@@ -41,12 +44,12 @@ export async function buildFileMapRecursive(
         continue
       }
 
-      if (entryName.startsWith('.') || entryName === IMAGE_DEST_FOLDER || (entry.isDirectory() && entryName === '-')) {
+      if (entryName.startsWith('.') || (entry.isDirectory() && entryName === '-')) {
         continue
       }
 
       if (entry.isDirectory()) {
-        await buildFileMapRecursive(sourceBasePath, sourceFullPath, navigationSysname, fileMap, ignoredFolderNames, ambiguousBaseNames)
+        await buildFileMapRecursive(sourceBasePath, sourceFullPath, navigationSysname, fileMap, ignoredFolderNames, ambiguousBaseNames, catalog)
       }
       else if (entry.isFile() && extension.toLowerCase() === '.md') {
         const baseName = path.basename(entryName, extension)
@@ -58,6 +61,7 @@ export async function buildFileMapRecursive(
 
         const targetUrl = `/${navigationSysname}/${finalRelativePath}`
 
+        catalog.notes.set(targetUrl, readNote(await fs.readFile(sourceFullPath, 'utf8'), baseName, targetUrl))
         const fullRelativePath = path.join(relativePathFromSourceBase, baseName).replace(/\\/g, '/')
         const parts = fullRelativePath.split('/')
 
@@ -81,7 +85,15 @@ export async function buildFileMapRecursive(
             fileMap.set(currentKey, targetUrl)
         }
       }
+      else if (extension.toLowerCase() === '.pdf') {
+        const relative = path.relative(sourceBasePath, sourceFullPath).replaceAll('\\', '/')
+        catalog.attachments.set(entryName, catalog.attachments.has(entryName) ? '' : relative)
+        if (relative !== entryName)
+          catalog.attachments.set(relative, relative)
+      }
     }
+    if (sourceBasePath === currentSourcePath)
+      registerAliases(catalog, fileMap, ambiguousBaseNames)
   }
   catch (error: any) {
     console.error(`Error scanning directory for map ${currentSourcePath}:`, error.message)

@@ -199,7 +199,9 @@ useEventListener(window, 'keydown', (e) => {
 })
 
 watch(() => route.path, () => {
+  contentViewerStore.tocOpen = false
   if (!isSidebarEnabled.value) {
+    contentViewerStore.focusMode = false
     menu.value = false
   }
   scrollableRef.value?.scrollTo({ top: 0, behavior: 'instant' })
@@ -474,18 +476,21 @@ watch(() => [params.value.vault, data.value.settings] as const, async ([vault, s
   <div class="layout-container">
     <PageLoader v-if="status === 'pending'" />
     <div v-else class="layout-content">
-      <ContentViewerNavigation v-if="isSidebarEnabled" v-model:menu="menu" :items="data.nav" />
+      <ContentViewerNavigation v-if="isSidebarEnabled && !contentViewerStore.focusMode" v-model:menu="menu" :items="data.nav" />
       <main ref="mainAreaRef" class="main-area">
         <ContentViewerHeader
           :menu="menu"
           :visible="isHeaderVisible"
-          :show-menu-toggle="isSidebarEnabled"
+          :show-menu-toggle="isSidebarEnabled && !contentViewerStore.focusMode"
           @update:menu="menu = $event"
           @open-search="searchOpen = true"
           @open-plugins="pluginsDialogOpen = true"
           @open-ai-settings="aiSettingsDialogOpen = true"
         >
           <template #toolbar-extra>
+            <button v-if="route.name === 'ContentViewer'" class="reader-mode" :title="t('reader.focus')" :aria-pressed="contentViewerStore.focusMode" @click="contentViewerStore.focusMode = !contentViewerStore.focusMode">
+              <Icon :icon="contentViewerStore.focusMode ? 'mdi:fullscreen-exit' : 'mdi:fullscreen'" />
+            </button>
             <PluginSlot name="toolbar" />
           </template>
         </ContentViewerHeader>
@@ -523,7 +528,11 @@ watch(() => [params.value.vault, data.value.settings] as const, async ([vault, s
             <Icon icon="mdi:home-outline" />
             <span>Главная</span>
           </button>
-          <button class="bottom-nav-btn" :class="{ 'is-active': menu }" @click="menu = !menu">
+          <button v-if="route.name === 'ContentViewer'" class="bottom-nav-btn" @click="contentViewerStore.tocOpen = true">
+            <Icon icon="mdi:format-list-bulleted" />
+            <span>{{ t('reader.toc') }}</span>
+          </button>
+          <button class="bottom-nav-btn" :class="{ 'is-active': menu }" @click="contentViewerStore.focusMode = false; menu = !menu">
             <Icon icon="mdi:menu" />
             <span>Меню</span>
           </button>
@@ -599,6 +608,17 @@ watch(() => [params.value.vault, data.value.settings] as const, async ([vault, s
   width: 100%;
   min-width: 0;
 }
+.reader-mode {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  color: inherit;
+  border: none;
+  cursor: pointer;
+  font-size: 22px;
+}
 .main-area {
   flex: 1;
   display: flex;
@@ -624,8 +644,7 @@ watch(() => [params.value.vault, data.value.settings] as const, async ([vault, s
   &.borderless :deep(.content-viewer) {
     width: 100% !important;
     max-width: 100% !important;
-    padding-left: 40px;
-    padding-right: 40px;
+    padding-inline: clamp(0px, 2vw, 40px);
     @include media-down(md) {
       padding: 0;
     }

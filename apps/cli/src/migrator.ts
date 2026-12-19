@@ -1,3 +1,4 @@
+import type { Catalog } from './catalog.js'
 /**
  * Obsidian-to-web migrator.
  *
@@ -47,10 +48,12 @@ export async function main(
   try {
     // 1. Карта ссылок
     const fileMap = new Map<string, string>()
-    await buildFileMapRecursive(absoluteSourceDir, absoluteSourceDir, navigationSysname, fileMap, ignoredFolderNames)
+    const catalog: Catalog = { notes: new Map(), attachments: new Map() }
+    await buildFileMapRecursive(absoluteSourceDir, absoluteSourceDir, navigationSysname, fileMap, ignoredFolderNames, new Set(), catalog)
 
     // 2. Инициализация контекста
     const context: ProcessingContext = {
+      catalog,
       searchIndex: [],
       graphData: { nodes: [], links: [] },
       backlinks: {},

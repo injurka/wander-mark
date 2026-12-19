@@ -1,3 +1,5 @@
+import type { Catalog, NoteFields } from './catalog.js'
+
 /**
  * Core type definitions for the Wander Mark CLI.
  *
@@ -15,9 +17,10 @@ export enum ContentNavItemType {
  *
  * Includes word count, estimated reading time, and last modification date.
  */
-export interface FileMetaData {
+export interface FileMetaData extends NoteFields {
   words: number
   readingTime: number
+  revision?: string
   lastModified: string
 }
 
@@ -35,7 +38,7 @@ export interface ContentNavItem {
 }
 
 /** An entry in the search index. */
-export interface SearchIndexItem {
+export interface SearchIndexItem extends NoteFields {
   id: string
   title: string
   url: string
@@ -76,6 +79,7 @@ export type BacklinksMap = Record<string, Array<{ title: string, url: string }>>
  * Accumulates search index, graph data, and backlinks as pages are processed.
  */
 export interface ProcessingContext {
+  catalog?: Catalog
   searchIndex: SearchIndexItem[]
   graphData: GraphData
   backlinks: BacklinksMap

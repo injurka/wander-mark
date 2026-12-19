@@ -9,6 +9,7 @@
     "title": "Reading Activity"
   },
   "report": {
+    "study": "Practice and self-assessment",
     "title": "Activity Report",
     "scopeFilter": "Filter by folder (e.g. Chinese/)",
     "tabs": {

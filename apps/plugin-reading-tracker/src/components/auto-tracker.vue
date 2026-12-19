@@ -69,13 +69,27 @@ function handleVisibilityChange() {
   }
 }
 
+function recordProgress(event: Event) {
+  const { page, done, total } = (event as CustomEvent).detail
+  const prefix = `/${trackerState.vaultId}/`
+  if (!page.startsWith(prefix) || !Number.isInteger(done) || !Number.isInteger(total))
+    return
+  const path = page.slice(prefix.length)
+  const key = `wm-study-report-${trackerState.vaultId}`
+  const report = JSON.parse(localStorage.getItem(key) || '{}')
+  report[path] = { done, total }
+  localStorage.setItem(key, JSON.stringify(report))
+}
+
 onMounted(() => {
+  window.addEventListener('wm:study-progress', recordProgress)
   startTime = Date.now()
   extractPageInfo()
   document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 
 onUnmounted(() => {
+  window.removeEventListener('wm:study-progress', recordProgress)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   flushTime()
 })

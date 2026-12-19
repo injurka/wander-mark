@@ -12,14 +12,14 @@ import MarkdownItCollapsible from 'markdown-it-collapsible'
 // @ts-expect-error no dts
 import MarkdownItObsidianCallouts from 'markdown-it-obsidian-callouts'
 import pako from 'pako'
-import { createHighlighter } from 'shiki'
+import { bundledLanguages, createHighlighter } from 'shiki'
 import { markdownItWikiImages } from './markdownIt-wiki-images'
 import { markdownItWikiLinks } from './markdownIt-wiki-links'
 
 interface CreateMarkdownRendererParams {
   imageBasePath: string
   shikiTheme: string
-  onHighlightNeeded: () => void
+  source?: string
 }
 
 let cachedHighlighter: Highlighter | null = null
@@ -181,9 +181,13 @@ function htmlMathPlugin(md: MarkdownIt) {
 }
 
 export async function createMarkdownRenderer(params: CreateMarkdownRendererParams): Promise<MarkdownIt> {
-  const { imageBasePath, shikiTheme, onHighlightNeeded } = params
+  const { imageBasePath, shikiTheme, source = '' } = params
   const highlighter = await getHighlighter()
-  const requestedLangs = new Set<string>()
+  const languages = new Set(Array.from(source.matchAll(/^\s*(?:`{3,}|~{3,})([\w+-]+)/gm), m => m[1]))
+  await Promise.allSettled(Array.from(languages, async (lang) => {
+    if (Object.hasOwn(bundledLanguages, lang) && !highlighter.getLoadedLanguages().includes(lang))
+      await highlighter.loadLanguage(bundledLanguages[lang as keyof typeof bundledLanguages])
+  }))
 
   const md = new MarkdownIt({
     html: true,
@@ -195,7 +199,7 @@ export async function createMarkdownRenderer(params: CreateMarkdownRendererParam
         return `<pre class="shiki-fallback"><code>${md.utils.escapeHtml(str)}</code></pre>`
 
       if (lang === 'mermaid') {
-        return `<pre class="mermaid" style="all:unset; display:flex; justify-content:center; margin: 1.5rem 0; overflow-x:auto;">${md.utils.escapeHtml(str)}</pre>`
+        return `<pre class="mermaid">${md.utils.escapeHtml(str)}</pre>`
       }
 
       if (lang === 'd2') {
@@ -218,17 +222,8 @@ export async function createMarkdownRenderer(params: CreateMarkdownRendererParam
         }
       }
 
-      if (!highlighter.getLoadedLanguages().includes(lang)) {
-        if (!requestedLangs.has(lang)) {
-          requestedLangs.add(lang)
-          highlighter.loadLanguage(lang as any).then(() => {
-            onHighlightNeeded()
-          }).catch((err) => {
-            console.warn(`[Shiki] Не удалось загрузить язык: ${lang}`, err)
-          })
-        }
-        return `<pre class="shiki-loading"><code>${md.utils.escapeHtml(str)}</code></pre>`
-      }
+      if (!highlighter.getLoadedLanguages().includes(lang))
+        return `<pre class="shiki-fallback"><code>${md.utils.escapeHtml(str)}</code></pre>`
 
       try {
         return highlighter.codeToHtml(str, { lang, theme: shikiTheme })
@@ -241,6 +236,25 @@ export async function createMarkdownRenderer(params: CreateMarkdownRendererParam
   })
 
   md.disable('code')
+  const fence = md.renderer.rules.fence!
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+    const lang = tokens[idx].info.trim().split(/\s+/)[0]
+    const html = fence(tokens, idx, options, env, self)
+    if (lang === 'mermaid' || lang === 'd2')
+      return html
+    return `<div class="code-example" data-language="${md.utils.escapeHtml(lang)}">${html}</div>`
+  }
+  // CommonMark treats tight <details> answers as opaque HTML. Parse their
+  // inline Markdown only, without modifying code fences or unrelated HTML.
+  md.core.ruler.push('answer_markdown', (state) => {
+    for (const token of state.tokens) {
+      if (token.type !== 'html_block' || !token.content.trimStart().startsWith('<details>'))
+        continue
+      token.content = token.content.replace(/<summary>(.*?)<\/summary>([\s\S]*?)(<\/details>|$)/g, (_, title, answer, end) => {
+        return `<summary>${md.renderInline(title)}</summary>${md.renderInline(answer.trim())}${end}`
+      })
+    }
+  })
 
   md.renderer.rules.table_open = (tokens, idx, options, _env, self) => {
     return `<div class="table-container">${self.renderToken(tokens, idx, options)}`

@@ -4,6 +4,7 @@ import { Icon } from '@iconify/vue'
 import { onClickOutside, onKeyStroke } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { dbRpc } from '~/shared/services/db.client'
+import { useContentViewerStore } from '../store'
 
 const modelValue = defineModel<boolean>({ required: true })
 
@@ -26,16 +27,22 @@ interface DisplayResult {
 
 const searchMode = useLocalStorage<'all' | 'files'>('search_mode', 'all')
 
+const store = useContentViewerStore()
+const level = ref('')
+const status = ref('')
+const searchIndex = computed(() => store.searchIndex ?? [])
+const levels = computed(() => [...new Set(searchIndex.value.map(i => i.level).filter(Boolean))].sort())
+const statuses = computed(() => [...new Set(searchIndex.value.map(i => i.status).filter(Boolean))].sort())
 const ftsResults = ref<SearchResultItem[]>([])
 let searchSeq = 0
 
 // Полнотекстовый поиск выполняется SQLite FTS5 в воркере
-watch([query, searchMode], async ([newQuery]) => {
+watch([query, searchMode, level, status], async ([newQuery]) => {
+  activeIndex.value = 0
+  ftsResults.value = []
   const seq = ++searchSeq
-  if (!newQuery || newQuery.trim().length < 2) {
-    ftsResults.value = []
+  if (searchMode.value === 'files' || level.value || status.value || newQuery.trim().length < 2)
     return
-  }
   try {
     const results = await dbRpc.searchFTS(newQuery, String(route.params.vault))
     if (seq === searchSeq)
@@ -47,8 +54,26 @@ watch([query, searchMode], async ([newQuery]) => {
 })
 
 const filteredResults = computed<DisplayResult[]>(() => {
-  if (!query.value)
+  const q = query.value.toLowerCase().trim()
+  if (!q && !level.value && !status.value)
     return []
+  if (searchMode.value === 'files' || level.value || status.value || !ftsResults.value.length) {
+    const words = q.split(/\s+/)
+    const result: DisplayResult[] = []
+    for (const note of searchIndex.value) {
+      if ((level.value && note.level !== level.value) || (status.value && note.status !== status.value))
+        continue
+      const title = [note.title, ...note.aliases ?? []].join(' ').toLowerCase()
+      const files = searchMode.value === 'files'
+      const content = note.content ?? ''
+      const haystack = files ? title : `${title} ${note.tags?.join(' ') ?? ''} ${content}`.toLowerCase()
+      if (!words.every(word => haystack.includes(word)))
+        continue
+      const start = Math.max(0, content.toLowerCase().indexOf(words[0]) - 45)
+      result.push({ ...note, snippet: content.slice(start, start + 165).replaceAll('&', '&amp;').replaceAll('<', '&lt;') })
+    }
+    return result.sort((a, b) => Number(b.title.toLowerCase() === q) - Number(a.title.toLowerCase() === q)).slice(0, 50)
+  }
 
   return ftsResults.value.slice(0, 50).map(r => ({
     id: r.path,
@@ -62,6 +87,8 @@ const filteredResults = computed<DisplayResult[]>(() => {
 function close() {
   modelValue.value = false
   query.value = ''
+  level.value = ''
+  status.value = ''
 }
 
 function navigate(url: string) {
@@ -70,31 +97,31 @@ function navigate(url: string) {
 }
 
 onKeyStroke('ArrowDown', (e) => {
-  if (!modelValue.value)
+  if (!modelValue.value || e.target instanceof HTMLSelectElement)
     return
 
   e.preventDefault()
 
   if (activeIndex.value < filteredResults.value.length - 1) {
     activeIndex.value++
-    document.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' })
+    modalRef.value?.querySelector('.result-item.is-active')?.scrollIntoView({ block: 'nearest' })
   }
 })
 
 onKeyStroke('ArrowUp', (e) => {
-  if (!modelValue.value)
+  if (!modelValue.value || e.target instanceof HTMLSelectElement)
     return
 
   e.preventDefault()
 
   if (activeIndex.value > 0) {
     activeIndex.value--
-    document.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' })
+    modalRef.value?.querySelector('.result-item.is-active')?.scrollIntoView({ block: 'nearest' })
   }
 })
 
 onKeyStroke('Enter', (e) => {
-  if (!modelValue.value || filteredResults.value.length === 0)
+  if (e.target instanceof HTMLSelectElement || !modelValue.value || filteredResults.value.length === 0)
     return
 
   e.preventDefault()
@@ -162,6 +189,22 @@ function getFormattedPath(url: string) {
             <Icon icon="mdi:file-document-outline" class="mode-icon" />
             <span>{{ t('search.modeFiles') }}</span>
           </button>
+          <select v-if="levels.length" v-model="level" :aria-label="t('reader.level')">
+            <option value="">
+              {{ t('reader.level') }}
+            </option>
+            <option v-for="value in levels" :key="value" :value="value">
+              {{ value }}
+            </option>
+          </select>
+          <select v-if="statuses.length" v-model="status" :aria-label="t('reader.status')">
+            <option value="">
+              {{ t('reader.status') }}
+            </option>
+            <option v-for="value in statuses" :key="value" :value="value">
+              {{ value }}
+            </option>
+          </select>
         </div>
 
         <div v-if="filteredResults.length > 0" class="search-results custom-scrollbar">
@@ -202,7 +245,7 @@ function getFormattedPath(url: string) {
           </div>
         </div>
 
-        <div v-else-if="query" class="no-results">
+        <div v-else-if="query || level || status" class="no-results">
           <Icon icon="mdi:file-search-outline" size="48" class="no-results-icon" />
           <p>{{ t('search.noResults') }}</p>
         </div>
@@ -426,6 +469,14 @@ function getFormattedPath(url: string) {
 }
 
 .search-modes-bar {
+  flex-wrap: wrap;
+  select {
+    background: var(--bg-secondary-color);
+    color: var(--fg-primary-color);
+    border: 1px solid var(--border-secondary-color);
+    padding: 5px;
+    border-radius: 6px;
+  }
   display: flex;
   gap: 8px;
   padding: 10px 20px;

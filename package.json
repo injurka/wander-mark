@@ -14,6 +14,7 @@
     "--------------------------------<      DEV       >--------------------------------": "",
     "dev": "bun run --filter='./apps/*' dev",
     "dev:client": "bun --parallel run --filter='./apps/client' dev",
+    "check:vault": "bun scripts/check-vault.ts",
     "dev:server": "bun --cwd ./apps/server dev",
     "--------------------------------<      BUILD     >--------------------------------": "",
     "build": "bun run --filter='./apps/*' build",

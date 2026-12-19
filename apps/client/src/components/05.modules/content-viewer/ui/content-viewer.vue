@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
+import { KitDialog } from '~/components/01.kit'
 import { MarkdownContent } from '~/components/02.shared/markdown-content'
 import { useContentViewerStore } from '../store'
 import BacklinksSection from './backlinks-section.vue'
@@ -35,7 +36,55 @@ const formattedDate = computed(() => {
   }
 })
 
+const route = useRoute()
+const article = ref<HTMLElement>()
+const active = ref('')
+const headings = shallowRef<{ id: string, title: string, sub: boolean, el: HTMLElement }[]>([])
+let scroller: HTMLElement | null = null
+
+function trackHeading() {
+  const top = (scroller?.getBoundingClientRect().top || 0) + 95
+  let id = headings.value[0]?.id
+  for (const h of headings.value) {
+    if (h.el.getBoundingClientRect().top > top)
+      break
+    id = h.id
+  }
+  active.value = id
+}
+
+function scrollToHeading() {
+  const target = headings.value.find(h => `#${h.id}` === route.hash)
+  target?.el.scrollIntoView({ block: 'start' })
+}
+watch(() => route.hash, scrollToHeading)
+onBeforeUnmount(() => scroller?.removeEventListener('scroll', trackHeading))
+
 function handleReady() {
+  const ids = new Set<string>()
+  const nodes = article.value?.querySelectorAll<HTMLElement>('.markdown-body > h2, .markdown-body > h3') ?? []
+  headings.value = Array.from(nodes, (el) => {
+    const title = el.textContent?.trim() || ''
+    const slug = title.toLowerCase().replace(/[^\p{L}\d]+/gu, '-').replace(/^-|-$/g, '') || 'section'
+    let id = slug
+    for (let i = 2; ids.has(id); i++)
+      id = `${slug}-${i}`
+    ids.add(id)
+    el.id = id
+    const anchor = document.createElement('a')
+    anchor.href = `#${route.path}#${id}`
+    anchor.className = 'section-anchor'
+    anchor.textContent = '#'
+    anchor.title = t('reader.link')
+    el.append(anchor)
+    return { id, title, el, sub: el.tagName === 'H3' }
+  })
+  scroller = article.value?.closest('.content-scrollable') ?? null
+  scroller?.addEventListener('scroll', trackHeading, { passive: true })
+  nextTick(() => {
+    scrollToHeading()
+    trackHeading()
+  })
   isReady.value = true
   emit('ready')
 }
@@ -58,25 +107,32 @@ function getMinString(n: number) {
 </script>
 
 <template>
-  <div class="content-viewer">
+  <div ref="article" class="content-viewer" :class="{ focused: store.focusMode }">
     <div class="markdown-body-wrapper">
       <div v-if="meta" class="content-meta">
+        <span v-if="meta.level" class="tag">{{ meta.level }}</span>
+        <span v-if="meta.status && meta.status !== 'meta'" class="tag" :class="meta.status">{{ meta.status }}</span>
+        <span v-if="meta.vue_version">Vue {{ meta.vue_version }}</span>
+        <span v-if="meta.verified">{{ t('reader.verified') }} {{ meta.verified }}</span>
         <div v-if="meta.readingTime" class="meta-item" :title="t('contentViewer.readingTime')">
           <Icon icon="mdi:clock-outline" class="meta-icon" />
           <span>{{ meta.readingTime }} {{ getMinString(meta.readingTime) }}</span>
         </div>
 
-        <div v-if="meta.words" class="meta-item" :title="t('contentViewer.wordCount')">
+        <div v-if="!meta.level && meta.words" class="meta-item" :title="t('contentViewer.wordCount')">
           <Icon icon="mdi:file-document-outline" class="meta-icon" />
           <span>{{ meta.words }} {{ t('contentViewer.words') }}</span>
         </div>
 
-        <div v-if="formattedDate" class="meta-item" :title="t('contentViewer.lastModified')">
+        <div v-if="!meta.verified && formattedDate" class="meta-item" :title="t('contentViewer.lastModified')">
           <Icon icon="mdi:calendar-blank-outline" class="meta-icon" />
           <span>{{ formattedDate }}</span>
         </div>
       </div>
 
+      <button v-if="headings.length" class="show-toc" @click="store.tocOpen = true">
+        {{ t('reader.toc') }}
+      </button>
       <MarkdownContent
         :content="content"
         :image-base-path="imageBasePath"
@@ -88,6 +144,19 @@ function getMinString(n: number) {
         <BacklinksSection v-if="isReady" />
       </Transition>
     </div>
+    <nav v-if="headings.length" class="page-toc" :aria-label="t('reader.toc')">
+      <strong>{{ t('reader.toc') }}</strong>
+      <RouterLink v-for="h in headings" :key="h.id" :to="{ hash: `#${h.id}` }" :class="{ sub: h.sub, current: h.id === active }" @click="h.el.scrollIntoView()">
+        {{ h.title }}
+      </RouterLink>
+    </nav>
+    <KitDialog v-model:visible="store.tocOpen" :title="t('reader.toc')">
+      <nav class="page-toc mobile-toc">
+        <RouterLink v-for="h in headings" :key="h.id" :to="{ hash: `#${h.id}` }" :class="{ sub: h.sub, current: h.id === active }" @click="store.tocOpen = false; h.el.scrollIntoView()">
+          {{ h.title }}
+        </RouterLink>
+      </nav>
+    </KitDialog>
   </div>
 </template>
 
@@ -99,7 +168,88 @@ function getMinString(n: number) {
   min-width: 0;
   flex-grow: 1;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  container-type: inline-size;
+  .markdown-body-wrapper {
+    max-width: 930px;
+  }
+  .tag {
+    background: var(--bg-tertiary-color);
+    padding: 3px 9px;
+    border-radius: 6px;
+  }
+  .tag.experimental,
+  .tag.legacy {
+    color: var(--fg-accent-color);
+  }
+  .show-toc {
+    display: none;
+  }
+  .section-anchor {
+    margin-left: 0.5em;
+    opacity: 0.35;
+  }
+  :is(h2, h3):hover .section-anchor {
+    opacity: 1;
+  }
+  &.focused .page-toc {
+    display: none;
+  }
+}
+.page-toc {
+  position: sticky;
+  top: 66px;
+  flex: 0 0 212px;
+  max-height: calc(100dvh - 106px);
+  overflow: auto;
+  padding: 12px 0 12px 18px;
+  border-left: 1px solid var(--border-secondary-color);
+  font:
+    14px/1.45 'Inter',
+    system-ui,
+    sans-serif;
+  strong {
+    display: block;
+    margin: 0 8px 10px;
+  }
+  a {
+    display: block;
+    padding: 7px 8px;
+    text-decoration: none;
+    color: var(--fg-secondary-color);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+    &.sub {
+      padding-left: 20px;
+      font-size: 0.94em;
+    }
+    &.current,
+    &:hover {
+      background: var(--bg-secondary-color);
+      color: var(--fg-accent-color);
+    }
+  }
+  &.mobile-toc {
+    position: static;
+    max-height: 65dvh;
+    border: 0;
+    padding: 0;
+  }
+}
+@container (max-width: 900px) {
+  .content-viewer .page-toc {
+    display: none;
+  }
+  .content-viewer .show-toc {
+    display: block;
+    background: none;
+    color: var(--fg-accent-color);
+    border: none;
+    text-align: left;
+    cursor: pointer;
+  }
 }
 
 .markdown-wrapper {
@@ -118,14 +268,15 @@ function getMinString(n: number) {
   width: 100%;
 
   @include media-down(md) {
-    padding: 8px;
+    padding: 14px;
   }
 }
 
 .content-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 16px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border-secondary-color);

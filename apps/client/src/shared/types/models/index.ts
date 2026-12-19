@@ -3,9 +3,19 @@ enum ContentNavItemType {
   Directory = 'directory',
 }
 
-interface FileMetaData {
+interface NoteFields {
+  level?: string
+  status?: string
+  verified?: string
+  vue_version?: string
+  aliases?: string[]
+  type?: string
+}
+
+interface FileMetaData extends NoteFields {
   words: number
   readingTime: number // в минутах
+  revision?: string
   lastModified: string // ISO date
 }
 
@@ -36,7 +46,7 @@ interface VaultMetaBacklinkItem {
 
 type BacklinksMap = Record<string, VaultMetaBacklinkItem[]>
 
-interface VaultMetaSearchIndexItem {
+interface VaultMetaSearchIndexItem extends NoteFields {
   id: string
   title: string
   url: string

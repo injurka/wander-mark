@@ -17,6 +17,8 @@ export const useContentViewerStore = defineStore('contentViewer', () => {
   const backlinks = ref<BacklinksMap | null>(null)
   const searchIndex = ref<SearchIndexItem[] | null>(null)
 
+  const focusMode = ref(false)
+  const tocOpen = ref(false)
   const openFolders = ref<Set<string>>(new Set())
 
   const borderlessViewEnabled = useLocalStorage<boolean>(COOKIE_BORDERLESS_VIEW, true)
@@ -75,6 +77,8 @@ export const useContentViewerStore = defineStore('contentViewer', () => {
   }
 
   return {
+    focusMode,
+    tocOpen,
     navItems,
     vaultSettings,
     backlinks,

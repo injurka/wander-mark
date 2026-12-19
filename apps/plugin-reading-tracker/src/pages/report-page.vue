@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import ActivityHistory from '../components/activity-history.vue'
 import FolderSelector from '../components/folder-selector.vue'
 import NeedsReview from '../components/needs-review.vue'
@@ -7,6 +7,13 @@ import StatsOverview from '../components/stats-overview.vue'
 import SyncSettings from '../components/sync-settings.vue'
 import { usePluginI18n } from '../i18n'
 
+import { trackerState } from '../store/tracker.store'
+
+const study = computed(() => {
+  const key = `wm-study-report-${trackerState.vaultId}`
+  const report: Record<string, { done: number, total: number }> = JSON.parse(localStorage.getItem(key) || '{}')
+  return Object.entries(report).filter(([path]) => path.startsWith(trackerState.scope))
+})
 const { t } = usePluginI18n()
 const activeTab = ref('overview')
 </script>
@@ -40,6 +47,13 @@ const activeTab = ref('overview')
 
     <div class="rt-content">
       <StatsOverview v-if="activeTab === 'overview'" />
+      <section v-if="activeTab === 'overview' && study.length">
+        <h2>{{ t('report.study') }}</h2>
+        <button v-for="[path, progress] in study" :key="path" class="study-item" @click="trackerState.router?.push(`/${trackerState.vaultId}/${path}`)">
+          {{ path.split('/').pop() }}
+          <span>{{ progress.done }} / {{ progress.total }}</span>
+        </button>
+      </section>
       <ActivityHistory v-if="activeTab === 'history'" />
       <NeedsReview v-if="activeTab === 'review'" />
       <SyncSettings v-if="activeTab === 'sync'" />
@@ -48,6 +62,22 @@ const activeTab = ref('overview')
 </template>
 
 <style scoped>
+.study-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  width: 100%;
+  color: var(--fg-primary-color);
+  background: transparent;
+  cursor: pointer;
+  border: none;
+  border-bottom: 1px solid var(--border-secondary-color);
+}
+.study-item span {
+  white-space: nowrap;
+  color: var(--fg-accent-color);
+}
 .rt-page {
   max-width: 900px;
   width: 100%;

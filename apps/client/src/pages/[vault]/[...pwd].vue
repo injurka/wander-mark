@@ -14,7 +14,9 @@ const contentData = ref<string>('')
 const status = ref<'pending' | 'success' | 'error'>('pending')
 const isReady = ref(false)
 
-watch(params, async (newParams, _oldParams, onCleanup) => {
+const route = useRoute()
+watch(() => route.path, async (_path, _oldPath, onCleanup) => {
+  const newParams = params.value
   let isCancelled = false
   onCleanup(() => {
     isCancelled = true

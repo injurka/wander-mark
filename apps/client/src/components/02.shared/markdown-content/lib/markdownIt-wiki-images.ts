@@ -39,7 +39,7 @@ function markdownItWikiImages(md: MarkdownIt, options: WikiImageOptions = {}) {
     const imgSrc = `${baseURL}${filename}`
 
     const token = state.push('html_inline', '', 0)
-    token.content = `<img src="${imgSrc}" alt="${defaultAlt}" />`
+    token.content = `<img src="${md.utils.escapeHtml(imgSrc)}" alt="${md.utils.escapeHtml(defaultAlt)}" />`
 
     state.pos = end + 2
 

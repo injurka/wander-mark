@@ -196,7 +196,7 @@ export const useVaultStore = defineStore('vault', () => {
                 for (const item of items) {
                   const fullPath = currentPath ? `${currentPath}/${item.sysname}` : item.sysname
                   if (item.type === 'file') {
-                    map[`content/${vaultId}/${fullPath}.md`] = item.meta?.lastModified || '1970'
+                    map[`content/${vaultId}/${fullPath}.md`] = item.meta?.revision || item.meta?.lastModified || '1970'
                   }
                   if (item.children)
                     buildOldMap(item.children, fullPath, map)
@@ -215,7 +215,7 @@ export const useVaultStore = defineStore('vault', () => {
         for (const item of items) {
           const fullPath = currentPath ? `${currentPath}/${item.sysname}` : item.sysname
           if (item.type === 'file') {
-            map.set(`content/${vaultId}/${fullPath}.md`, item.meta?.lastModified || '1970')
+            map.set(`content/${vaultId}/${fullPath}.md`, item.meta?.revision || item.meta?.lastModified || '1970')
           }
           if (item.children)
             buildFileMap(item.children, fullPath, map)
@@ -290,6 +290,7 @@ export const useVaultStore = defineStore('vault', () => {
 
             if (file.endsWith('.md')) {
               const imgRegex = /!\[.*?\]\((.*?)\)/g
+              const pdfRegex = /\]\(attachment\/([^\s)]+)\)/g
               const wikiRegex = /!\[\[(.*?)\]\]/g
               const htmlImgRegex = /<img[^>]+src=["']([^"']+)["']/g
 
@@ -305,6 +306,8 @@ export const useVaultStore = defineStore('vault', () => {
               }
               // eslint-disable-next-line no-cond-assign
               while ((match = imgRegex.exec(content)) !== null) extractMedia(match[1])
+              // eslint-disable-next-line no-cond-assign
+              while ((match = pdfRegex.exec(content)) !== null) extractMedia(match[1])
               // eslint-disable-next-line no-cond-assign
               while ((match = wikiRegex.exec(content)) !== null) extractMedia(match[1])
               // eslint-disable-next-line no-cond-assign

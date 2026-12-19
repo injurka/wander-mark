@@ -4,6 +4,7 @@ import { Icon } from '@iconify/vue'
 import { useSwipe } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { KitBtn, KitInput } from '~/components/01.kit'
+import { PluginSlot } from '~/components/02.shared/plugins'
 import { AppRoutePaths } from '~/shared/constants/routes'
 import { findPathBySysname } from '../lib/navigation'
 import NavigationTree from './navigation-tree.vue'
@@ -20,7 +21,7 @@ const router = useRouter()
 const { t } = useI18n()
 
 const sidebarRef = ref<HTMLElement | null>(null)
-const sidebarWidth = ref(300)
+const sidebarWidth = useLocalStorage('reader-sidebar-width', 300)
 const resizing = ref(false)
 const searchQuery = ref('')
 
@@ -58,6 +59,8 @@ function handleMouseMove(e: MouseEvent) {
     return
   sidebarWidth.value = Math.max(250, Math.min(600, e.clientX))
 }
+
+onBeforeUnmount(stopResize)
 
 function stopResize() {
   resizing.value = false
@@ -110,6 +113,7 @@ function stopResize() {
           />
         </div>
 
+        <PluginSlot name="sidebar-bottom" />
         <div class="sidebar-footer">
           <button class="home-link" :title="t('sidebar.vaultHome')" @click="router.push(`/${params.vault}`)">
             <Icon icon="mdi:book-open-page-variant-outline" class="home-icon" />
