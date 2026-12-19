@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
+import { useLocalStorage, useResizeObserver } from '@vueuse/core'
+import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { KitDialog } from '~/components/01.kit'
 import { MarkdownContent } from '~/components/02.shared/markdown-content'
@@ -42,6 +44,74 @@ const active = ref('')
 const headings = shallowRef<{ id: string, title: string, sub: boolean, el: HTMLElement }[]>([])
 let scroller: HTMLElement | null = null
 
+const tocId = useId()
+const minTocWidth = 220
+const defaultTocWidth = 280
+const preferredTocWidth = useLocalStorage('reader-toc-width', defaultTocWidth)
+const articleWidth = shallowRef(0)
+const maxTocWidth = computed(() => Math.max(minTocWidth, Math.min(440, Math.floor(articleWidth.value * 0.34))))
+const tocWidth = computed(() => limitTocWidth(Number.isFinite(preferredTocWidth.value) ? preferredTocWidth.value : defaultTocWidth))
+const tocWidthCss = computed(() => `${tocWidth.value}px`)
+const tocDrag = shallowRef<{ pointerId: number, x: number, width: number }>()
+
+let resizeFrame = 0
+useResizeObserver(article, ([entry]) => {
+  cancelAnimationFrame(resizeFrame)
+  const { width } = entry.contentRect
+  if (width !== articleWidth.value) {
+    // Applying a new limit can reflow the observed article.
+    resizeFrame = requestAnimationFrame(() => {
+      articleWidth.value = width
+    })
+  }
+})
+
+function limitTocWidth(width: number) {
+  return Math.min(maxTocWidth.value, Math.max(minTocWidth, width))
+}
+
+function startTocResize(event: PointerEvent) {
+  if (!event.isPrimary || event.button !== 0)
+    return
+
+  const handle = event.currentTarget as HTMLElement
+  handle.setPointerCapture(event.pointerId)
+  tocDrag.value = { pointerId: event.pointerId, x: event.clientX, width: tocWidth.value }
+}
+
+function moveTocResize(event: PointerEvent) {
+  const drag = tocDrag.value
+  if (drag?.pointerId === event.pointerId)
+    preferredTocWidth.value = limitTocWidth(Math.round(drag.width + drag.x - event.clientX))
+}
+
+function endTocResize(event: PointerEvent) {
+  if (tocDrag.value?.pointerId === event.pointerId)
+    tocDrag.value = undefined
+}
+
+function resizeTocWithKeyboard(event: KeyboardEvent) {
+  let width = tocWidth.value
+  switch (event.key) {
+    case 'ArrowLeft':
+      width += 16
+      break
+    case 'ArrowRight':
+      width -= 16
+      break
+    case 'Home':
+      width = minTocWidth
+      break
+    case 'End':
+      width = maxTocWidth.value
+      break
+    default:
+      return
+  }
+  event.preventDefault()
+  preferredTocWidth.value = limitTocWidth(width)
+}
+
 function trackHeading() {
   const top = (scroller?.getBoundingClientRect().top || 0) + 95
   let id = headings.value[0]?.id
@@ -58,7 +128,10 @@ function scrollToHeading() {
   target?.el.scrollIntoView({ block: 'start' })
 }
 watch(() => route.hash, scrollToHeading)
-onBeforeUnmount(() => scroller?.removeEventListener('scroll', trackHeading))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(resizeFrame)
+  scroller?.removeEventListener('scroll', trackHeading)
+})
 
 function handleReady() {
   const ids = new Set<string>()
@@ -107,7 +180,7 @@ function getMinString(n: number) {
 </script>
 
 <template>
-  <div ref="article" class="content-viewer" :class="{ focused: store.focusMode }">
+  <div ref="article" class="content-viewer" :class="{ 'focused': store.focusMode, 'has-toc': headings.length > 0, 'resizing-toc': tocDrag }">
     <div class="markdown-body-wrapper">
       <div v-if="meta" class="content-meta">
         <span v-if="meta.level" class="tag">{{ meta.level }}</span>
@@ -144,12 +217,32 @@ function getMinString(n: number) {
         <BacklinksSection v-if="isReady" />
       </Transition>
     </div>
-    <nav v-if="headings.length" class="page-toc" :aria-label="t('reader.toc')">
-      <strong>{{ t('reader.toc') }}</strong>
-      <RouterLink v-for="h in headings" :key="h.id" :to="{ hash: `#${h.id}` }" :class="{ sub: h.sub, current: h.id === active }" @click="h.el.scrollIntoView()">
-        {{ h.title }}
-      </RouterLink>
-    </nav>
+    <aside v-if="headings.length" class="toc-panel">
+      <div
+        class="toc-divider"
+        role="separator"
+        tabindex="0"
+        aria-orientation="vertical"
+        :aria-label="t('reader.resizeToc')"
+        :aria-controls="tocId"
+        :aria-valuemin="minTocWidth"
+        :aria-valuemax="maxTocWidth"
+        :aria-valuenow="tocWidth"
+        :title="t('reader.resizeToc')"
+        @pointerdown="startTocResize"
+        @pointermove="moveTocResize"
+        @lostpointercapture="endTocResize"
+        @keydown="resizeTocWithKeyboard"
+      />
+      <nav :id="tocId" class="page-toc" :aria-label="t('reader.toc')">
+        <strong>{{ t('reader.toc') }}</strong>
+        <div class="toc-links custom-scrollbar">
+          <RouterLink v-for="h in headings" :key="h.id" :to="{ hash: `#${h.id}` }" :class="{ sub: h.sub, current: h.id === active }" @click="h.el.scrollIntoView()">
+            {{ h.title }}
+          </RouterLink>
+        </div>
+      </nav>
+    </aside>
     <KitDialog v-model:visible="store.tocOpen" :title="t('reader.toc')">
       <nav class="page-toc mobile-toc">
         <RouterLink v-for="h in headings" :key="h.id" :to="{ hash: `#${h.id}` }" :class="{ sub: h.sub, current: h.id === active }" @click="store.tocOpen = false; h.el.scrollIntoView()">
@@ -167,13 +260,20 @@ function getMinString(n: number) {
   max-width: 100%;
   min-width: 0;
   flex-grow: 1;
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   container-type: inline-size;
+  &.has-toc:not(.focused) {
+    width: 100%;
+  }
+  &.resizing-toc {
+    cursor: col-resize;
+    user-select: none;
+  }
   .markdown-body-wrapper {
     max-width: 930px;
+    justify-self: center;
   }
   .tag {
     background: var(--bg-tertiary-color);
@@ -194,18 +294,52 @@ function getMinString(n: number) {
   :is(h2, h3):hover .section-anchor {
     opacity: 1;
   }
-  &.focused .page-toc {
+  &.focused .toc-panel {
     display: none;
   }
 }
-.page-toc {
+.toc-panel {
   position: sticky;
   top: 66px;
-  flex: 0 0 212px;
+  width: v-bind(tocWidthCss);
+  margin-inline: clamp(16px, 2cqi, 32px) 12px;
+  border-inline-start: 1px solid var(--border-secondary-color);
+}
+.toc-divider {
+  position: absolute;
+  inset: 0 auto 0 -7px;
+  width: 14px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+  &::after {
+    content: '';
+    position: absolute;
+    top: 18px;
+    left: 5px;
+    width: 4px;
+    height: 20px;
+    border-radius: 2px;
+    background: var(--fg-muted-color);
+  }
+  &:hover::after,
+  &:focus-visible::after,
+  .resizing-toc &::after {
+    background: var(--fg-accent-color);
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &:focus-visible::after {
+    outline: 2px solid var(--fg-accent-color);
+    outline-offset: 2px;
+  }
+}
+.page-toc {
+  display: flex;
+  flex-direction: column;
   max-height: calc(100dvh - 106px);
-  overflow: auto;
-  padding: 12px 0 12px 18px;
-  border-left: 1px solid var(--border-secondary-color);
+  padding: 12px 0 12px 14px;
   font:
     14px/1.45 'Inter',
     system-ui,
@@ -213,6 +347,11 @@ function getMinString(n: number) {
   strong {
     display: block;
     margin: 0 8px 10px;
+  }
+  .toc-links {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
   }
   a {
     display: block;
@@ -232,14 +371,14 @@ function getMinString(n: number) {
     }
   }
   &.mobile-toc {
-    position: static;
+    display: block;
     max-height: 65dvh;
-    border: 0;
+    overflow: auto;
     padding: 0;
   }
 }
 @container (max-width: 900px) {
-  .content-viewer .page-toc {
+  .content-viewer .toc-panel {
     display: none;
   }
   .content-viewer .show-toc {

@@ -113,16 +113,16 @@ function stopResize() {
           />
         </div>
 
-        <PluginSlot name="sidebar-bottom" />
         <div class="sidebar-footer">
-          <button class="home-link" :title="t('sidebar.vaultHome')" @click="router.push(`/${params.vault}`)">
-            <Icon icon="mdi:book-open-page-variant-outline" class="home-icon" />
-            <span class="home-link-label">{{ t('sidebar.vaultHome') }}</span>
-          </button>
-          <button class="home-link" :title="t('sidebar.allVaults')" @click="router.push(AppRoutePaths.Root)">
-            <Icon icon="mdi:home-outline" class="home-icon" />
-            <span class="home-link-label">{{ t('sidebar.allVaults') }}</span>
-          </button>
+          <PluginSlot name="sidebar-bottom" />
+          <RouterLink class="sidebar-link" :to="`/${params.vault}`">
+            <Icon icon="mdi:book-open-page-variant-outline" />
+            <span>{{ t('sidebar.vaultHome') }}</span>
+          </RouterLink>
+          <RouterLink class="sidebar-link" :to="AppRoutePaths.Root">
+            <Icon icon="mdi:home-outline" />
+            <span>{{ t('sidebar.allVaults') }}</span>
+          </RouterLink>
         </div>
       </div>
     </div>
@@ -218,60 +218,62 @@ function stopResize() {
 }
 
 .sidebar-footer {
-  padding: 6px 8px;
+  padding: 8px;
   border-top: 1px solid var(--border-secondary-color);
   flex-shrink: 0;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 4px;
-  box-sizing: border-box;
+  display: grid;
+  gap: 2px;
 
   @include media-down(md) {
-    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     padding-left: calc(8px + env(safe-area-inset-left, 0px));
     padding-right: calc(8px + env(safe-area-inset-right, 0px));
   }
-}
+  .sidebar-link,
+  :deep(.wm-plugin-slot-item > button) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--fg-secondary-color);
+    text-decoration: none;
+    text-align: start;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
 
-.home-link {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-  padding: 6px 8px;
-  border: none;
-  background: transparent;
-  color: var(--fg-muted-color);
-  font-size: 0.8rem;
-  font-weight: 500;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
-  white-space: nowrap;
-  overflow: hidden;
-
-  .home-icon {
-    font-size: 1rem;
-    opacity: 0.75;
-    flex-shrink: 0;
-  }
-
-  .home-link-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &:hover {
-    color: var(--fg-primary-color);
-    background-color: var(--bg-hover-color);
-
-    .home-icon {
-      opacity: 1;
-      color: var(--fg-accent-color);
+    @include media-down(md) {
+      min-height: 44px;
+      font-size: 1rem;
     }
+
+    &:is(:hover, :focus-visible) {
+      color: var(--fg-primary-color);
+      background: var(--bg-hover-color);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--fg-accent-color);
+      outline-offset: -2px;
+    }
+  }
+
+  .sidebar-link > svg,
+  :deep(.wm-plugin-slot-item > button > svg) {
+    flex: none;
+    width: 18px;
+    height: 18px;
   }
 }
 
