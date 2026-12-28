@@ -4,7 +4,6 @@ import { FRONT_MATTER_REGEX } from './constants.js'
 
 const tagSeparator = /[,\s]+/
 const hashPrefix = /^#/
-const practiceHeading = /^## Практика\s*$/m
 const fieldTest = /^(level|status) = "([^"]+)"$/
 const cellCharacters = /[\r\n|]/g
 const openingBracket = /</g
@@ -29,7 +28,6 @@ export interface CatalogNote extends NoteFields {
   folder: string
   canonical: string
   tags: string[]
-  practice: boolean
 }
 
 export interface Catalog {
@@ -67,7 +65,6 @@ export function readNote(content: string, title: string, url: string): CatalogNo
     tags: strings(data.tags ?? data.tag).flatMap(t => t.split(tagSeparator)).map(t => t.replace(hashPrefix, '')).filter(Boolean),
     folder: path.posix.dirname(url).slice(1),
     canonical: typeof data.canonical === 'string' ? data.canonical : '',
-    practice: practiceHeading.test(content),
   }
 }
 
@@ -102,7 +99,6 @@ function predicate(expression: string): ((n: CatalogNote) => boolean) | undefine
     case '': return () => true
     case 'canonical': return n => !!n.canonical
     case '!canonical': return n => !n.canonical
-    case 'contains(file.content, "## Практика")': return n => n.practice
     case 'date(today) - verified > dur(180 days)': return n => Date.parse(n.verified ?? '') < Date.now() - 180 * 86400000
     case '!canonical AND type = "note" AND !contains(string(file.folder), "99 Internals")':
       return n => !n.canonical && n.type === 'note' && !n.folder.includes('99 Internals')

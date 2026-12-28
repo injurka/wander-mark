@@ -12,7 +12,6 @@ import { usePluginStore } from '../../plugins'
 import { useArticleTools } from '../composables/use-article-tools'
 import { useTextDetection } from '../composables/use-text-detection'
 import { createMarkdownRenderer } from '../lib'
-import ExampleEditor from './example-editor.vue'
 import InteractiveTooltip from './interactive-tooltip.vue'
 
 interface Props {
@@ -33,7 +32,7 @@ const router = useRouter()
 
 const renderedContent = ref<string>('')
 const { t } = useI18n()
-const { decorate, editor, enlarged, enlarge, canvas, zoom, percent, saveDiagram } = useArticleTools()
+const { decorate, enlarged, enlarge, canvas, zoom, percent, saveDiagram } = useArticleTools()
 function setCanvas(el: unknown) {
   canvas.value = el instanceof HTMLElement ? el : undefined
 }
@@ -161,7 +160,6 @@ watch([() => props.content, shikiTheme], async ([content, color], _, onCleanup) 
     cancelled = true
   })
   const source = content.replace(/^---\r?\n[\s\S]*?\n---\s*/, '')
-  editor.value = undefined
   enlarged.value = undefined
   let html: string
   try {
@@ -285,7 +283,6 @@ function handleContentClick(event: MouseEvent) {
       @mouseup="handleSelection"
       v-html="renderedContent"
     />
-    <ExampleEditor v-if="editor" v-bind="editor" @close="editor = undefined" />
     <Teleport to="body">
       <dialog v-if="enlarged" ref="dialog" class="reading-dialog" :aria-label="t('reader.expand')" @close="enlarged = undefined">
         <div class="zoom-tools">
@@ -351,29 +348,7 @@ function handleContentClick(event: MouseEvent) {
     &[open] summary {
       margin-bottom: 10px;
     }
-    &.learned summary::after {
-      content: ' ✓';
-      color: var(--fg-accent-color);
-    }
-    > button {
-      display: block;
-      margin-top: 8px;
-    }
   }
-  .study-task {
-    list-style: none;
-    input {
-      accent-color: var(--fg-accent-color);
-      width: 17px;
-      height: 17px;
-      margin: 0 8px 0 -25px;
-      vertical-align: middle;
-    }
-    &:has(input:checked) {
-      color: var(--fg-muted-color);
-    }
-  }
-  .study-summary,
   .example-tools {
     display: flex;
     align-items: center;
@@ -383,23 +358,12 @@ function handleContentClick(event: MouseEvent) {
     color: var(--fg-secondary-color);
     padding: 7px 10px;
     background: var(--bg-secondary-color);
-    progress {
-      flex: 1;
-      min-width: 60px;
-      accent-color: var(--fg-accent-color);
-    }
     span {
       margin-right: auto;
     }
   }
-  .study-summary {
-    border-radius: 10px;
-    margin-bottom: 16px;
-  }
   .expand-block,
-  .example-tools button,
-  .study-summary button,
-  .self-test button {
+  .example-tools button {
     background: transparent;
     border: 0;
     color: var(--fg-primary-color);

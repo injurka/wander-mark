@@ -7,7 +7,7 @@ const root = process.argv[2]
 if (!root)
   throw new Error('Provide the exported Markdown directory')
 const requireClient = createRequire(new URL('../apps/client/package.json', import.meta.url))
-const { parse, compileScript, compileTemplate, version } = requireClient('@vue/compiler-sfc')
+const { parse, compileScript, compileTemplate, version } = requireClient('vue/compiler-sfc')
 let files = 0
 let components = 0
 let failures = 0

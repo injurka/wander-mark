@@ -244,17 +244,6 @@ export async function createMarkdownRenderer(params: CreateMarkdownRendererParam
       return html
     return `<div class="code-example" data-language="${md.utils.escapeHtml(lang)}">${html}</div>`
   }
-  // CommonMark treats tight <details> answers as opaque HTML. Parse their
-  // inline Markdown only, without modifying code fences or unrelated HTML.
-  md.core.ruler.push('answer_markdown', (state) => {
-    for (const token of state.tokens) {
-      if (token.type !== 'html_block' || !token.content.trimStart().startsWith('<details>'))
-        continue
-      token.content = token.content.replace(/<summary>(.*?)<\/summary>([\s\S]*?)(<\/details>|$)/g, (_, title, answer, end) => {
-        return `<summary>${md.renderInline(title)}</summary>${md.renderInline(answer.trim())}${end}`
-      })
-    }
-  })
 
   md.renderer.rules.table_open = (tokens, idx, options, _env, self) => {
     return `<div class="table-container">${self.renderToken(tokens, idx, options)}`
