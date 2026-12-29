@@ -2,6 +2,7 @@ import type { TextFilePayload } from '~/shared/types/rpc'
 import { useLocalStorage } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { collectNoteMedia, isSectionCover } from '../lib/note-media'
 import { dbRpc, setSyncProgressHandler } from '../services/db.client'
 
 export interface VaultConfig {
@@ -276,6 +277,10 @@ export const useVaultStore = defineStore('vault', () => {
       let loaded = 0
       const textBatch: TextFilePayload[] = []
       const mediaToSync = new Map<string, Set<string>>() // mediaUrl -> Set of parent markdown files
+      for (const section of remoteItems) {
+        if (isSectionCover(section.cover))
+          mediaToSync.set(`content/${vaultId}/${section.cover}`, new Set())
+      }
       const failedFiles = new Set<string>()
       const fileArray = Array.from(filesToDownload)
 
@@ -289,29 +294,12 @@ export const useVaultStore = defineStore('vault', () => {
             textBatch.push({ path: file, content, lastModified: Date.now() })
 
             if (file.endsWith('.md')) {
-              const imgRegex = /!\[.*?\]\((.*?)\)/g
-              const pdfRegex = /\]\(attachment\/([^\s)]+)\)/g
-              const wikiRegex = /!\[\[(.*?)\]\]/g
-              const htmlImgRegex = /<img[^>]+src=["']([^"']+)["']/g
-
-              let match
-              const extractMedia = (imgPath: string) => {
-                imgPath = decodeURIComponent(imgPath.trim())
-                if (!imgPath.startsWith('http') && !imgPath.startsWith('data:')) {
-                  const mediaPath = imgPath.startsWith('/images/') ? imgPath.replace(/^\//, '') : `content/${vaultId}/${imgPath}`
-                  if (!mediaToSync.has(mediaPath))
-                    mediaToSync.set(mediaPath, new Set())
-                  mediaToSync.get(mediaPath)!.add(file)
-                }
+              for (const imgPath of await collectNoteMedia(content)) {
+                const mediaPath = imgPath.startsWith('/images/') ? imgPath.slice(1) : `content/${vaultId}/${imgPath}`
+                if (!mediaToSync.has(mediaPath))
+                  mediaToSync.set(mediaPath, new Set())
+                mediaToSync.get(mediaPath)!.add(file)
               }
-              // eslint-disable-next-line no-cond-assign
-              while ((match = imgRegex.exec(content)) !== null) extractMedia(match[1])
-              // eslint-disable-next-line no-cond-assign
-              while ((match = pdfRegex.exec(content)) !== null) extractMedia(match[1])
-              // eslint-disable-next-line no-cond-assign
-              while ((match = wikiRegex.exec(content)) !== null) extractMedia(match[1])
-              // eslint-disable-next-line no-cond-assign
-              while ((match = htmlImgRegex.exec(content)) !== null) extractMedia(match[1])
             }
           }
           else {

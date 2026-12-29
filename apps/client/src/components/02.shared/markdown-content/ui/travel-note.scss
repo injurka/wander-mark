@@ -1,0 +1,94 @@
+.markdown-body {
+  .tp-legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    background: var(--bg-secondary-color);
+    border: 1px solid var(--border-secondary-color);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.88em;
+  }
+
+  .tp-legend-title {
+    color: var(--fg-secondary-color);
+    font-weight: 600;
+  }
+
+  .tp-rate {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 6px 2px 2px;
+    margin-right: 4px;
+    vertical-align: middle;
+    white-space: nowrap;
+    font:
+      650 0.76rem/1.4 'Maple Mono CN',
+      monospace;
+    border-radius: 6px;
+    color: color-mix(in srgb, var(--rating, #748395) 54%, var(--fg-primary-color));
+    background: color-mix(in srgb, var(--rating, #748395) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rating, #748395) 35%, transparent);
+
+    &.r-top {
+      --rating: #f43f5e;
+    }
+    &.r-high {
+      --rating: #f58329;
+    }
+    &.r-mid {
+      --rating: #0ea5e9;
+    }
+    &.r-good,
+    &.r-low {
+      --rating: #10b981;
+    }
+
+    .tp-score {
+      border-radius: 4px;
+      padding-inline: 5px;
+      background: color-mix(in srgb, var(--rating, #748395) 15%, transparent);
+    }
+  }
+
+  li.travel-activity {
+    list-style: none;
+    margin: 0 0 1rem -1.5rem;
+
+    > strong:first-child,
+    > p:first-child > strong:first-child {
+      display: inline-block;
+      margin-inline-end: 0.25em;
+      padding: 0.1em 0.6em;
+      border-radius: 20px;
+      background: var(--bg-secondary-color);
+      border: 1px solid var(--border-primary-color);
+      color: var(--fg-accent-color);
+      font-size: 0.86em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+  }
+
+  .travel-task {
+    list-style-type: none;
+    margin-inline-start: -1.35rem;
+
+    input {
+      accent-color: var(--fg-accent-color);
+      margin-inline-end: 0.5rem;
+    }
+  }
+
+  .travel-location {
+    display: block;
+    padding: 10px 14px;
+    background: var(--bg-secondary-color);
+    border-radius: 10px;
+    border: 1px solid var(--border-secondary-color);
+    margin-block: 0.65rem;
+    font-size: 0.91em;
+  }
+}

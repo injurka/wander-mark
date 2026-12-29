@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
 import type { ServiceWorkerMessage } from './model/types'
 import { clientsClaim } from 'workbox-core'
-import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
+import { cleanupOutdatedCaches, createHandlerBoundToURL, matchPrecache, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { messageHandlers } from './lib/message-handlers'
 import { AssetAnalyzer, CacheStrategyFactory } from './lib/utils'
@@ -12,6 +12,16 @@ declare let self: ServiceWorkerGlobalScope
 clientsClaim()
 
 cleanupOutdatedCaches()
+
+// SQLite reads ?vfs from self.location. A cached Response carries its original
+// URL without the query, so return a fresh Response under the requested URL.
+registerRoute(
+  ({ sameOrigin, url }) => sameOrigin && url.pathname.includes('/sqlite3-opfs-async-proxy-') && url.searchParams.has('vfs'),
+  async ({ request, url }) => {
+    const script = await matchPrecache(url.pathname)
+    return script ? new Response(script.body, { headers: script.headers }) : fetch(request)
+  },
+)
 
 precacheAndRoute(self.__WB_MANIFEST || [])
 

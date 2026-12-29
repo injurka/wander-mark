@@ -20,12 +20,28 @@ export function useArticleTools() {
     enlarged.value = node
   }
 
-  watch(canvas, (host) => {
+  const gallery = computed(() => {
+    const group = enlarged.value?.closest('.travel-gallery')
+    return group ? Array.from(group.querySelectorAll('img')) : []
+  })
+  const photoNumber = computed(() => gallery.value.findIndex(img => img === enlarged.value) + 1)
+
+  function switchPhoto(offset: number) {
+    const photos = gallery.value
+    if (photos.length > 1)
+      enlarge(photos[(photoNumber.value - 1 + offset + photos.length) % photos.length])
+  }
+
+  watch([canvas, enlarged], ([host]) => {
     if (!host || !enlarged.value)
       return
+    host.replaceChildren()
+    host.parentElement?.scrollTo(0, 0)
     const node = enlarged.value
     if (node instanceof HTMLImageElement) {
-      host.append(node.cloneNode())
+      const image = node.cloneNode() as HTMLImageElement
+      image.loading = 'eager'
+      host.append(image)
       return
     }
     const svg = node.matches('.mermaid') ? node.querySelector('svg') : null
@@ -83,5 +99,5 @@ export function useArticleTools() {
     }
   }
 
-  return { decorate, enlarged, enlarge, canvas, zoom, percent, saveDiagram }
+  return { decorate, enlarged, enlarge, canvas, zoom, percent, saveDiagram, gallery, switchPhoto, photoNumber }
 }

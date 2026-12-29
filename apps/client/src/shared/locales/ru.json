@@ -1,5 +1,7 @@
 {
   "reader": {
+    "previousPhoto": "Предыдущее фото",
+    "nextPhoto": "Следующее фото",
     "diagram": "Схема",
     "copy": "Копировать",
     "copied": "Скопировано",

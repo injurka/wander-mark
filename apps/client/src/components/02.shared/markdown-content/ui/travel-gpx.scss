@@ -1,0 +1,117 @@
+.markdown-body details.travel-gpx {
+  --track-start: #119468;
+  --track-finish: #da6539;
+
+  max-width: 40rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  border: 1px solid var(--border-secondary-color);
+
+  summary {
+    color: var(--fg-primary-color);
+
+    &::after {
+      content: 'GPX';
+      display: inline-block;
+      margin-left: 0.5rem;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      background: var(--bg-tertiary-color);
+      font-size: 0.72rem;
+    }
+  }
+
+  summary:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--border-focus-color);
+    outline-offset: 3px;
+  }
+
+  .track-legend,
+  .track-footer,
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    flex-wrap: wrap;
+    font-size: 0.86rem;
+  }
+
+  .track-legend {
+    strong {
+      margin-left: auto;
+    }
+
+    span::before {
+      content: '';
+      display: inline-block;
+      width: 0.7rem;
+      height: 0.7rem;
+      margin-right: 0.35rem;
+      background: var(--track-start);
+      border-radius: 50%;
+    }
+
+    span + span::before {
+      background: var(--track-finish);
+      border-radius: 2px;
+    }
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    max-height: 15rem;
+    background: var(--bg-primary-color);
+    margin: 0.5rem 0;
+    border-radius: 8px;
+    stroke-width: 2;
+    stroke: var(--bg-primary-color);
+
+    polyline {
+      fill: none;
+      stroke: var(--fg-accent-color);
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    rect {
+      fill: var(--track-finish);
+    }
+
+    circle {
+      fill: var(--track-start);
+    }
+
+    .track-cursor {
+      fill: none;
+      stroke: var(--fg-primary-color);
+      stroke-width: 3;
+    }
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 2rem;
+    accent-color: var(--fg-accent-color);
+    cursor: pointer;
+  }
+
+  output {
+    min-width: 5rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .track-footer {
+    justify-content: space-between;
+    margin-top: 0.5rem;
+
+    a + a {
+      color: var(--fg-secondary-color);
+      font-size: 0.8rem;
+    }
+  }
+}

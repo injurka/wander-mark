@@ -1,0 +1,106 @@
+Схемы метро Wander Mark
+
+Данные из каталогов Trip Scheduler (tools/metro-import/data, декабрь 2026).
+Для каждой линии сохранены названия, порядок и координаты станций, цвет и
+тип движения. Схемы соединяют центры станций прямыми отрезками. Время в пути
+приблизительное. Ниже перечислены источники и лицензии отдельных наборов данных.
+
+Тайбэй
+Taipei Metro, 3cmFatHome, муниципальное бюро метро Тайбэя.
+https://web.metro.taipei/pages/en/roadmap/station
+https://github.com/3cmFatHome/taipei-metro-stations/blob/master/taipei.json
+https://data.taipei/dataset/detail?id=758e5ae0-e6ee-448b-81f5-316eb68a5ba7
+https://zh.wikipedia.org/zh-hant/廣慈/奉天宮站
+
+Гаосюн и Тайчжун
+KRTC, TMRT, Государственный портал открытых данных Тайваня.
+Government Open Data License 1.0.
+https://www.krtc.com.tw/eng/Guide/timetable
+https://www.tmrt.com.tw/eng/metro-life/map
+https://data.gov.tw/en/datasets/73233
+https://data.gov.tw/dataset/144164
+Линия C Гаосюна © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+
+Москва
+Wikipedia contributors, CC BY-SA 4.0.
+https://en.wikipedia.org/wiki/List_of_Moscow_Metro_stations
+https://en.wikipedia.org/wiki/Module:Adjacent_stations/Moscow_Metro
+https://creativecommons.org/licenses/by-sa/4.0/
+ARyaskov, metro-ru, data.mos.ru, CC BY 3.0.
+https://github.com/ARyaskov/metro-ru
+https://creativecommons.org/licenses/by/3.0/
+Три станции линии 17 © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+
+Чэнду
+Zouzou, v2026-12-13, © OpenStreetMap contributors, Wikidata (CC0).
+Каталог Чэнду распространяется по ODbL 1.0.
+https://zouzou.app/en/data
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Гуанчжоу
+OpenMetro, снимок 2026-09-24.
+https://github.com/Naptie/openmetro/tree/main/data/cn-guangzhou
+
+Сингапур
+Land Transport Authority, схема SM-26-01-EN и TrainStation_Sep2026,
+LTA DataMall. Singapore Open Data Licence 1.0.
+https://datamall.lta.gov.sg/content/datamall/en/static-data.html
+https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html
+
+Куала-Лумпур
+Prasarana Rapid Rail KL, GTFS от 14 декабря 2026 года, CC BY 4.0.
+https://developer.data.gov.my/realtime-api/gtfs-static
+https://api.data.gov.my/gtfs-static/prasarana?category=rapid-rail-kl
+https://creativecommons.org/licenses/by/4.0/
+
+Южная Корея
+Korea National Railway, национальный реестр станций от 30 июня 2026 года.
+https://www.data.go.kr/data/15013205/standard.do
+https://data.kric.go.kr/rips/M_01_01/detail.do?id=32
+- Пассажирские коды, порядок и цвета сверены по [схеме Сеула](https://english.seoul.go.kr/wp-content/uploads/2025/09/route-map.pdf),
+  [схеме Пусана](https://www2.humetro.busan.kr/homepage/cyberstation/mapeng.do),
+  [Korea Subway Guide](https://subway.bebop81.com/en/lines/),
+  [Donghae](https://k-raildex.com/services/svc-busan-donghae/),
+  [Daegyeong](https://k-raildex.com/lines/line-daegyeong/) и
+  [аэропорту Инчхона](https://www.airport.kr/ap_en/1513/subview.do).
+- Дополнения к реестру включают [платформу депо Ыйджонбу](https://www.ulrt.co.kr/doc/contents/information/stations.php)
+  и [два действующих участка GTX-A](https://mediahub.seoul.go.kr/archives/2020438).
+  Дополнительные точки для карты взяты со страниц
+  [депо](https://ko.wikipedia.org/wiki/의정부_경전철_차량기지_임시승강장),
+  [Unjeongjungang](https://ko.wikipedia.org/wiki/운정중앙역),
+  [KINTEX](https://annyeongkpop.com/culture/seoul-airport-and-regional-rail/station-9001/)
+  и [Dongtan](https://en.wikipedia.org/wiki/Dongtan_station).
+
+Япония
+MLIT, 国土数値情報（鉄道データ）, N02-25, 31 декабря 2025 года, CC BY 4.0.
+Для карты используются центры станционных сегментов JGD2011.
+https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html
+https://creativecommons.org/licenses/by/4.0/
+Ассоциация метро Японии, операторы метро и StationAPI.
+https://www.jametro.or.jp/worldplaza/en/japan/
+https://github.com/TrainLCD/StationAPI/tree/fe830720440ea986545c5273c54f1abd46bb5187/data
+
+MIT License
+
+Copyright (c) 2019 TinyKitten
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

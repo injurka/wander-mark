@@ -11,6 +11,8 @@ import { ContentNavItemType, useContentViewerStore } from '~/components/05.modul
 import { flattenNavItems } from '~/components/05.modules/content-viewer/lib/navigation'
 import { useTypedRouteParams } from '~/shared/composables/use-typed-route'
 import { AppRoutePaths } from '~/shared/constants/routes'
+import { isSectionCover } from '~/shared/lib/note-media'
+import { useVaultStore } from '~/shared/store/vault.store'
 
 const store = useContentViewerStore()
 const pluginStore = usePluginStore()
@@ -21,9 +23,37 @@ const { t } = useI18n()
 const title = computed(() => store.vaultSettings?.info?.title || params.value.vault)
 const description = computed(() => store.vaultSettings?.info?.description || t('vaultIndex.defaultDesc'))
 
+const indexNote = computed(() => store.navItems?.find(item =>
+  item.type === ContentNavItemType.File && item.sysname === store.vaultSettings?.info?.index,
+))
+
 const rootSections = computed(() => {
   return (store.navItems || []).filter((item: ContentNavItem) => item.type === ContentNavItemType.Directory)
 })
+
+const vaultStore = useVaultStore()
+const covers = shallowRef<Record<string, string>>({})
+watch(rootSections, async (sections, _, onCleanup) => {
+  let cancelled = false
+  onCleanup(() => {
+    cancelled = true
+  })
+  covers.value = {}
+  const vault = params.value.vault
+  const urls: Record<string, string> = {}
+  await Promise.all(sections.map(async (section) => {
+    if (!isSectionCover(section.cover))
+      return
+    try {
+      urls[section.sysname] = await vaultStore.resolveMediaUrl(vault, `content/${vault}/${section.cover}`)
+    }
+    catch {
+      // A section can still be opened if its cover is unavailable offline.
+    }
+  }))
+  if (!cancelled)
+    covers.value = urls
+}, { immediate: true })
 
 const recentFiles = computed(() => store.recentFiles.slice(0, 10))
 
@@ -36,6 +66,8 @@ function navigateToPlugin(pluginId: string) {
 }
 
 function getFirstFile(section: ContentNavItem): string | null {
+  if (section.landing)
+    return section.landing
   const flat = flattenNavItems([section])
   return flat.length > 0 ? flat[0].path : null
 }
@@ -82,6 +114,9 @@ function formatDate(dateStr?: string) {
           {{ description }}
         </p>
       </div>
+      <KitBtn v-if="indexNote" append-icon="mdi:arrow-right" @click="navigateTo(indexNote.sysname)">
+        {{ store.vaultSettings?.info?.indexTitle || indexNote.title }}
+      </KitBtn>
     </div>
 
     <div class="content-stack">
@@ -91,18 +126,21 @@ function formatDate(dateStr?: string) {
           {{ t('vaultIndex.sections') }}
         </h2>
         <div class="sections-grid">
-          <div
+          <button
             v-for="section in rootSections"
             :key="section.sysname"
+            type="button"
             class="section-card"
             @click="handleSectionClick(section)"
           >
-            <Icon icon="mdi:folder" class="section-icon" />
-            <div class="section-info">
+            <img v-if="covers[section.sysname]" class="section-cover" :src="covers[section.sysname]" loading="lazy" alt="" @error="($event.target as HTMLImageElement).hidden = true">
+            <Icon v-else icon="mdi:folder" class="section-icon" />
+            <span class="section-info">
               <span class="section-name" :title="section.title">{{ section.title }}</span>
-              <span v-if="section.children" class="section-count">{{ section.children.length }} {{ t('vaultIndex.items') }}</span>
-            </div>
-          </div>
+              <span v-if="section.subtitle" class="section-count">{{ section.subtitle }}</span>
+              <span v-else-if="section.children" class="section-count">{{ section.children.length }} {{ t('vaultIndex.items') }}</span>
+            </span>
+          </button>
         </div>
       </section>
 
@@ -271,6 +309,8 @@ function formatDate(dateStr?: string) {
 }
 
 .section-card {
+  font: inherit;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -286,6 +326,14 @@ function formatDate(dateStr?: string) {
     border-color: var(--fg-accent-color);
     transform: translateY(-2px);
   }
+}
+
+.section-cover {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex-shrink: 0;
 }
 
 .section-icon {

@@ -24,6 +24,9 @@ interface ContentNavItem {
   title: string
   type: ContentNavItemType
   children?: ContentNavItem[]
+  landing?: string
+  cover?: string
+  subtitle?: string
   meta?: FileMetaData
 }
 

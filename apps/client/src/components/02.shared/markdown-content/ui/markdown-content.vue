@@ -1,17 +1,19 @@
 <!-- eslint-disable e18e/prefer-static-regex -->
 <script setup lang="ts">
 import renderMathInElement from 'katex/contrib/auto-render'
-import mermaid from 'mermaid'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { KitBtn } from '~/components/01.kit'
 import { PageLoader } from '~/components/02.shared/page-loader'
 import { ThemesVariant, useChangeTheme } from '~/shared/composables/use-change-theme'
+import { attachmentPath } from '~/shared/lib/note-media'
 import { useVaultStore } from '~/shared/store/vault.store'
 import { usePluginStore } from '../../plugins'
 import { useArticleTools } from '../composables/use-article-tools'
 import { useTextDetection } from '../composables/use-text-detection'
 import { createMarkdownRenderer } from '../lib'
+import { renderMermaid } from '../lib/render-mermaid'
+import { decorateTravelNote } from '../lib/travel-note'
 import InteractiveTooltip from './interactive-tooltip.vue'
 
 interface Props {
@@ -32,7 +34,7 @@ const router = useRouter()
 
 const renderedContent = ref<string>('')
 const { t } = useI18n()
-const { decorate, enlarged, enlarge, canvas, zoom, percent, saveDiagram } = useArticleTools()
+const { decorate, enlarged, enlarge, canvas, zoom, percent, saveDiagram, gallery, switchPhoto, photoNumber } = useArticleTools()
 function setCanvas(el: unknown) {
   canvas.value = el instanceof HTMLElement ? el : undefined
 }
@@ -56,7 +58,7 @@ function pinch(event: TouchEvent) {
 }
 watch(enlarged, async (el) => {
   await nextTick()
-  if (el)
+  if (el && !dialog.value?.open)
     dialog.value?.showModal()
 })
 const isLoading = ref<boolean>(true)
@@ -67,44 +69,27 @@ const shikiTheme = computed(() => {
   return theme.value === ThemesVariant.Light ? 'catppuccin-latte' : 'catppuccin-mocha'
 })
 
-function applyMermaidTheme() {
-  mermaid.initialize({
-    startOnLoad: false,
-    theme: theme.value === ThemesVariant.Light ? 'default' : 'dark',
-    securityLevel: 'loose',
-    fontFamily: '\'Inter\', \'Maple Mono CN\', sans-serif',
-  })
-}
-
 async function postProcessMarkdown(body: HTMLElement) {
-  try {
-    renderMathInElement(body, {
-      delimiters: [
-        { left: '$$', right: '$$', display: true },
-        { left: '$', right: '$', display: false },
-        { left: '\\(', right: '\\)', display: false },
-        { left: '\\[', right: '\\]', display: true },
-      ],
-      throwOnError: false,
-    })
+  if (props.vault === 'Travel') {
+    decorateTravelNote(body)
   }
-  catch (e) {
-    console.warn('KaTeX auto-render failed', e)
-  }
-
-  try {
-    const mermaidNodes = body.querySelectorAll('.mermaid')
-    if (mermaidNodes.length > 0) {
-      applyMermaidTheme()
-      await mermaid.run({
-        nodes: Array.from(mermaidNodes) as HTMLElement[],
-        suppressErrors: true,
+  else {
+    try {
+      renderMathInElement(body, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true },
+        ],
+        throwOnError: false,
       })
     }
+    catch (e) {
+      console.warn('KaTeX auto-render failed', e)
+    }
   }
-  catch (e) {
-    console.warn('Mermaid rendering failed', e)
-  }
+  await renderMermaid(body, theme.value !== ThemesVariant.Light)
 
   const d2Images = body.querySelectorAll('img.d2-diagram') as NodeListOf<HTMLImageElement>
   d2Images.forEach((img) => {
@@ -128,11 +113,16 @@ async function postProcessMarkdown(body: HTMLElement) {
   // Резолв картинок из Vault
   if (props.vault) {
     for (const link of body.querySelectorAll<HTMLAnchorElement>('a[href^="attachment/"]')) {
-      const file = decodeURIComponent(link.getAttribute('href')!.slice(11))
-      if (file.endsWith('.pdf') && !file.split('/').includes('..')) {
+      const file = attachmentPath(link.getAttribute('href')!.slice(11))
+      if (file) {
         link.href = await vaultStore.resolveMediaUrl(props.vault, `content/${props.vault}/${file}`)
         link.target = '_blank'
-        link.rel = 'noopener'
+        link.rel = 'noopener noreferrer'
+        if (file.endsWith('.gpx')) {
+          const { setupTrack } = await import('../lib/travel-gpx')
+          link.download = file.split('/').at(-1)!
+          setupTrack(link)
+        }
       }
     }
     const images = body.querySelectorAll('img[data-src]') as NodeListOf<HTMLImageElement>
@@ -163,7 +153,7 @@ watch([() => props.content, shikiTheme], async ([content, color], _, onCleanup) 
   enlarged.value = undefined
   let html: string
   try {
-    const md = await createMarkdownRenderer({ source, imageBasePath: props.imageBasePath, shikiTheme: color })
+    const md = await createMarkdownRenderer({ source, math: props.vault !== 'Travel', imageBasePath: props.imageBasePath, shikiTheme: color })
     html = md.render(source).replace(/<img([^>]*)src="([^"]*)"/g, '<img$1data-src="$2"')
   }
   catch (error) {
@@ -219,6 +209,11 @@ function handleSelection(event: MouseEvent) {
 
 function handleContentClick(event: MouseEvent) {
   const target = event.target as HTMLElement
+  const photo = target.closest('.travel-gallery-item')?.querySelector('img')
+  if (photo) {
+    enlarge(photo)
+    return
+  }
   if (target.closest('button, input, summary'))
     return
   const diagram = target.closest<HTMLElement>('.mermaid')
@@ -284,7 +279,7 @@ function handleContentClick(event: MouseEvent) {
       v-html="renderedContent"
     />
     <Teleport to="body">
-      <dialog v-if="enlarged" ref="dialog" class="reading-dialog" :aria-label="t('reader.expand')" @close="enlarged = undefined">
+      <dialog v-if="enlarged" ref="dialog" class="reading-dialog" :aria-label="t('reader.expand')" @close="enlarged = undefined" @keydown.left.prevent="switchPhoto(-1)" @keydown.right.prevent="switchPhoto(1)">
         <div class="zoom-tools">
           <KitBtn variant="text" icon="mdi:minus" :aria-label="t('reader.out')" :disabled="zoom <= 25" @click="zoom -= 25" />
           <KitBtn variant="text" @click="zoom = 100">
@@ -296,8 +291,13 @@ function handleContentClick(event: MouseEvent) {
           </KitBtn>
           <KitBtn variant="text" icon="mdi:close" :aria-label="t('reader.close')" @click="dialog?.close()" />
         </div>
+        <div v-if="gallery.length > 1" class="photo-tools">
+          <KitBtn variant="text" icon="mdi:arrow-left" :aria-label="t('reader.previousPhoto')" @click="switchPhoto(-1)" />
+          <span aria-live="polite">{{ photoNumber }} / {{ gallery.length }}</span>
+          <KitBtn variant="text" icon="mdi:arrow-right" :aria-label="t('reader.nextPhoto')" @click="switchPhoto(1)" />
+        </div>
         <div class="zoom-area" @touchstart="pinch" @touchmove="pinch">
-          <div :ref="setCanvas" class="zoom-canvas" />
+          <div :ref="setCanvas" class="zoom-canvas" :class="{ fitted: gallery.length && zoom === 100 }" />
         </div>
       </dialog>
     </Teleport>
@@ -305,6 +305,12 @@ function handleContentClick(event: MouseEvent) {
 </template>
 
 <style lang="scss">
+@use './travel-gallery';
+@use './travel-gpx';
+@use './travel-mermaid';
+@use './travel-transport';
+@use './travel-note';
+
 @keyframes markdown-appear {
   from {
     opacity: 0;
@@ -722,22 +728,6 @@ function handleContentClick(event: MouseEvent) {
     }
   }
 
-  .mermaid {
-    cursor: zoom-in;
-    display: flex;
-    justify-content: center;
-    background: var(--bg-tertiary-color);
-    padding: 1rem;
-    border-radius: 8px;
-    margin: 1.5rem 0;
-    overflow-x: auto;
-
-    svg {
-      max-width: 100%;
-      height: auto;
-    }
-  }
-
   .katex {
     font-size: 1.05em;
     max-width: 100%;
@@ -773,6 +763,11 @@ function handleContentClick(event: MouseEvent) {
     display: flex;
     flex-direction: column;
   }
+  .photo-tools {
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .photo-tools,
   .zoom-tools {
     display: flex;
     justify-content: center;
@@ -787,6 +782,14 @@ function handleContentClick(event: MouseEvent) {
   }
   .zoom-canvas {
     width: v-bind(percent);
+    margin-inline: auto;
+    &.fitted {
+      height: 100%;
+      img {
+        height: 100%;
+        object-fit: contain;
+      }
+    }
     padding: 10px;
     img {
       display: block;

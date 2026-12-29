@@ -1,0 +1,25 @@
+.markdown-body pre.mermaid {
+  max-width: 100%;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border-secondary-color);
+  scrollbar-width: thin;
+
+  &[data-processed] {
+    background: var(--bg-primary-color);
+    cursor: zoom-in;
+    white-space: normal;
+    line-height: normal;
+  }
+
+  > svg {
+    display: block;
+    margin-inline: auto;
+    // Wide timelines and route maps should scroll before labels become unreadable.
+    min-width: calc(var(--diagram-width, 0px) * 0.85);
+    height: auto;
+  }
+
+  foreignObject p {
+    margin: 0;
+  }
+}

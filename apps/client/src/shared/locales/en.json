@@ -1,5 +1,7 @@
 {
   "reader": {
+    "previousPhoto": "Previous photo",
+    "nextPhoto": "Next photo",
     "diagram": "Diagram",
     "copy": "Copy",
     "copied": "Copied",

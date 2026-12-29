@@ -20,6 +20,7 @@ interface CreateMarkdownRendererParams {
   imageBasePath: string
   shikiTheme: string
   source?: string
+  math?: boolean
 }
 
 let cachedHighlighter: Highlighter | null = null
@@ -182,7 +183,11 @@ function htmlMathPlugin(md: MarkdownIt) {
 
 export async function createMarkdownRenderer(params: CreateMarkdownRendererParams): Promise<MarkdownIt> {
   const { imageBasePath, shikiTheme, source = '' } = params
-  const highlighter = await getHighlighter()
+  const [highlighter, transport, gallery] = await Promise.all([
+    getHighlighter(),
+    /(?:`{3,}|~{3,})\s*transport\b/.test(source) ? import('./travel-transport') : undefined,
+    /(?:`{3,}|~{3,})\s*gallery\b/.test(source) ? import('./travel-gallery') : undefined,
+  ])
   const languages = new Set(Array.from(source.matchAll(/^\s*(?:`{3,}|~{3,})([\w+-]+)/gm), m => m[1]))
   await Promise.allSettled(Array.from(languages, async (lang) => {
     if (Object.hasOwn(bundledLanguages, lang) && !highlighter.getLoadedLanguages().includes(lang))
@@ -239,6 +244,13 @@ export async function createMarkdownRenderer(params: CreateMarkdownRendererParam
   const fence = md.renderer.rules.fence!
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const lang = tokens[idx].info.trim().split(/\s+/)[0]
+    if (lang === 'transport' || lang === 'gallery') {
+      const rendered = lang === 'transport'
+        ? transport?.renderTransport(tokens[idx].content)
+        : gallery?.renderGallery(tokens[idx].content, imageBasePath)
+      if (rendered)
+        return rendered
+    }
     const html = fence(tokens, idx, options, env, self)
     if (lang === 'mermaid' || lang === 'd2')
       return html
@@ -253,9 +265,9 @@ export async function createMarkdownRenderer(params: CreateMarkdownRendererParam
   }
 
   md.use(cleanHtmlBreaksPlugin)
-    .use(katexPlugin)
-    .use(htmlMathPlugin)
-    .use(markdownItWikiImages, { baseURL: imageBasePath, defaultAlt: '' })
+  if (params.math !== false)
+    md.use(katexPlugin).use(htmlMathPlugin)
+  md.use(markdownItWikiImages, { baseURL: imageBasePath, defaultAlt: '' })
     .use(markdownItWikiLinks)
     .use(MarkdownItObsidianCallouts)
     .use(MarkdownItAttrs)

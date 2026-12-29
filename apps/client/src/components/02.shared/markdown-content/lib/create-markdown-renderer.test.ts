@@ -22,3 +22,37 @@ describe('reading notes', () => {
     expect(html).toContain(`<code>${link}</code>`)
   })
 })
+
+describe('travel notes', () => {
+  it('renders route cards in lists alongside galleries and diagrams', async () => {
+    const html = await render([
+      '* **10:00** — Bus',
+      '',
+      '    ```transport',
+      '    type: bus',
+      '    routes:',
+      '      - from: Old Town',
+      '        to: Port',
+      '        route: Express',
+      '    ```',
+      '',
+      '```gallery',
+      'images: ["_/01/photo.webp"]',
+      '```',
+      '',
+      '```mermaid',
+      'graph LR',
+      'A --> B',
+      '```',
+    ].join('\n'))
+    expect(html).toContain('class="travel-transport"')
+    expect(html).toContain('src="_/photo.webp"')
+    expect(html).toContain('class="mermaid"')
+    expect(html).not.toContain('code-example')
+  })
+  it('falls back to escaped source for unsupported routes and malformed photos', async () => {
+    const html = await render('```transport\ntype: car\ntitle: <script>\n```\n\n```gallery\nimages: ["../x.jpg"]\n```')
+    expect(html).toContain('&lt;script&gt;')
+    expect(html).toContain('data-language="gallery"')
+  })
+})

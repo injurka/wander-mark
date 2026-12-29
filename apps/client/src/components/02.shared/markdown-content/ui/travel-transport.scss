@@ -1,0 +1,174 @@
+.markdown-body .travel-transport {
+  container-type: inline-size;
+  background: var(--bg-primary-color);
+  border: 1px solid var(--border-primary-color);
+  border-radius: 12px;
+  margin: 1.25rem 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  color: var(--fg-primary-color);
+  font-size: 0.94rem;
+  font-style: normal;
+
+  > header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid var(--border-secondary-color);
+    border-radius: 12px 12px 0 0;
+    background: var(--bg-secondary-color);
+
+    span {
+      font-size: 0.85rem;
+      color: var(--fg-secondary-color);
+    }
+  }
+
+  .travel-transport-icon {
+    width: 1.3em;
+    height: 1.3em;
+    flex-shrink: 0;
+  }
+
+  .travel-journey {
+    display: grid;
+    gap: 1rem;
+    padding: 0.9rem;
+  }
+
+  .travel-line,
+  .travel-transfer,
+  .travel-walk,
+  .travel-station {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .travel-line {
+    flex-wrap: wrap;
+    margin-bottom: 0.6rem;
+    font-size: 0.86rem;
+    color: var(--fg-secondary-color);
+
+    span:first-child {
+      padding: 0.14rem 0.55rem;
+      border-radius: 6px;
+      border: 1px solid color-mix(in srgb, var(--ride-color) 60%, transparent);
+      background: color-mix(in srgb, var(--ride-color) 16%, transparent);
+      color: var(--fg-primary-color);
+      font-weight: 700;
+    }
+  }
+
+  .travel-station {
+    font-weight: 600;
+
+    span {
+      flex-shrink: 0;
+      min-width: 1.45rem;
+      line-height: 1.45rem;
+      text-align: center;
+      border-radius: 50%;
+      background: var(--bg-inverted-color);
+      color: var(--fg-inverted-color);
+      font-size: 0.78rem;
+    }
+  }
+
+  .travel-leg {
+    margin: -1px 0 -1px 0.725rem;
+    padding: 0.38rem 0 0.38rem 1.2rem;
+    position: relative;
+    color: var(--fg-secondary-color);
+    font-size: 0.86rem;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 -2px;
+      width: 4px;
+      background: var(--ride-color);
+    }
+  }
+
+  .travel-transfer {
+    margin: 0.7rem 0;
+    padding: 0.45rem 0;
+    border-block: 1px dashed var(--border-primary-color);
+    color: var(--fg-secondary-color);
+    font-size: 0.82rem;
+  }
+
+  details.travel-stops,
+  details.travel-metro-map {
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 0.86rem;
+
+    summary {
+      cursor: pointer;
+      padding: 0.28rem 0;
+      margin-bottom: 0;
+      color: var(--fg-primary-color);
+      font-weight: 500;
+
+      &:focus-visible {
+        outline: 2px solid var(--border-focus-color);
+        outline-offset: 2px;
+      }
+    }
+
+    ol {
+      padding-left: 1.6rem;
+      margin: 0.2rem 0 0.35rem;
+      display: grid;
+      gap: 0.25rem;
+    }
+  }
+
+  details.travel-metro-map {
+    border-top: 1px solid var(--border-secondary-color);
+    padding-top: 0.5rem;
+
+    svg {
+      display: block;
+      width: 100%;
+      max-height: 16rem;
+      margin: 0.5rem 0;
+      border-radius: 8px;
+      background: var(--bg-secondary-color);
+      fill: var(--bg-primary-color);
+    }
+
+    .travel-metro-points {
+      fill: var(--bg-inverted-color);
+
+      text {
+        font-size: 14px;
+        font-weight: 700;
+        fill: var(--fg-inverted-color);
+      }
+    }
+
+    a {
+      color: var(--fg-secondary-color);
+      font-size: 0.78rem;
+    }
+  }
+
+  @container (min-width: 700px) {
+    .travel-journey:has(.travel-metro-map[open]) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+
+      details.travel-metro-map {
+        border-top: none;
+        padding-top: 0;
+      }
+    }
+  }
+}
